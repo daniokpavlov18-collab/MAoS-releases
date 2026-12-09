@@ -1,6 +1,6 @@
 {
-  "version": "4.3.0",
+  "version": "4.4.0",
   "full_update": false,
   "zip_version": "4.3.0",
-  "changelog": "Новвоведения, визуальные правки"
+  "changelog": "Возможность заполнять шаблоны для писем"
 }
