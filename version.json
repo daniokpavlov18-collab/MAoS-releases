@@ -1,6 +1,6 @@
 {
-  "version": "4.4.0",
-  "full_update": false,
-  "zip_version": "4.3.0",
-  "changelog": "Возможность заполнять шаблоны для писем"
+  "version": "4.5.0",
+  "full_update": true,
+  "zip_version": "4.5.0",
+  "changelog": "Обновлены темы, добавлен питомец"
 }
