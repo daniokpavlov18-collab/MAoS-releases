@@ -1,6 +1,6 @@
 {
-  "version": "5.0.0",
+  "version": "5.1.0",
   "full_update": true,
-  "zip_version": "5.0.0",
-  "changelog": "Восстановлена работа VR, Интеграция с SD"
+  "zip_version": "5.1.0",
+  "changelog": "Уведомления об эскалации, настройки интерфейса"
 }
