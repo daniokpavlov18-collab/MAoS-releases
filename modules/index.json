@@ -1,0 +1,190 @@
+{
+ "app": "MAoS",
+ "version": "5.1.1",
+ "core": 1,
+ "modules": [
+  {
+   "name": "theme",
+   "file": "theme.py",
+   "kind": "module"
+  },
+  {
+   "name": "core",
+   "file": "01_core.py"
+  },
+  {
+   "name": "workers",
+   "file": "02_workers.py"
+  },
+  {
+   "name": "net",
+   "file": "03_net.py"
+  },
+  {
+   "name": "dvr_proto",
+   "file": "04_dvr_proto.py"
+  },
+  {
+   "name": "diag",
+   "file": "05_diag.py"
+  },
+  {
+   "name": "sd",
+   "file": "06_sd.py"
+  },
+  {
+   "name": "diag_ui",
+   "file": "07_diag_ui.py"
+  },
+  {
+   "name": "dvr_video",
+   "file": "08_dvr_video.py"
+  },
+  {
+   "name": "widgets",
+   "file": "09_widgets.py"
+  },
+  {
+   "name": "settings",
+   "file": "10_settings.py"
+  },
+  {
+   "name": "routers",
+   "file": "11_routers.py"
+  },
+  {
+   "name": "hotkey_dialogs",
+   "file": "12_hotkey_dialogs.py"
+  },
+  {
+   "name": "mw_achv_admin",
+   "file": "13_mw_achv_admin.py"
+  },
+  {
+   "name": "mw_card",
+   "file": "14_mw_card.py"
+  },
+  {
+   "name": "mw_sd",
+   "file": "15_mw_sd.py"
+  },
+  {
+   "name": "mw_card_comments",
+   "file": "16_mw_card_comments.py"
+  },
+  {
+   "name": "mw_routers",
+   "file": "17_mw_routers.py"
+  },
+  {
+   "name": "mw_dvr",
+   "file": "18_mw_dvr.py"
+  },
+  {
+   "name": "mw_ping_scan_pc",
+   "file": "19_mw_ping_scan_pc.py"
+  },
+  {
+   "name": "mw_tools",
+   "file": "20_mw_tools.py"
+  },
+  {
+   "name": "mw_otbivki",
+   "file": "21_mw_otbivki.py"
+  },
+  {
+   "name": "mw_sql",
+   "file": "22_mw_sql.py"
+  },
+  {
+   "name": "mw_main",
+   "file": "23_mw_main.py"
+  },
+  {
+   "name": "ui_misc",
+   "file": "24_ui_misc.py"
+  },
+  {
+   "name": "game_durak",
+   "file": "25_game_durak.py"
+  },
+  {
+   "name": "game_afk",
+   "file": "26_game_afk.py"
+  },
+  {
+   "name": "game_avral",
+   "file": "27_game_avral.py"
+  },
+  {
+   "name": "game_tetris",
+   "file": "28_game_tetris.py"
+  },
+  {
+   "name": "pet",
+   "file": "29_pet.py"
+  },
+  {
+   "name": "pet_games",
+   "file": "30_pet_games.py"
+  },
+  {
+   "name": "pet_diary",
+   "file": "31_pet_diary.py"
+  },
+  {
+   "name": "pet_social",
+   "file": "32_pet_social.py"
+  },
+  {
+   "name": "help",
+   "file": "33_help.py"
+  },
+  {
+   "name": "pet_mouse",
+   "file": "34_pet_mouse.py"
+  },
+  {
+   "name": "app",
+   "file": "35_app.py"
+  }
+ ],
+ "sha256": {
+  "theme.py": "d3d8b488cb5c64159e79eb056e3979fb7f3348debab9509f664fcc98e6d2b200",
+  "01_core.py": "6ad1a4788443bea93e3dd93aec2b2e94fd33bb155ca84c9ad1a25c78e9c97d36",
+  "02_workers.py": "32923b75d539e128f72e4da39dfdb7afb4a8f509b4103bcc2c5a50fc6ba2c899",
+  "03_net.py": "e58f813343ec6626e220749c379ccf29e5b1bfeebd89d7f603990167de626d5e",
+  "04_dvr_proto.py": "d986fa25ceff92c555ad7188481cd4be27daf72de78c8744667a82963c792e1f",
+  "05_diag.py": "4f409129b172fa489db014a8eb1b077206e4ae2dc378bfc0ecbc730bcc7e432d",
+  "06_sd.py": "b3b5a0d380a2c4e7fbe8b71e032158571458d9ad368b0f3e60087bf78ccffec7",
+  "07_diag_ui.py": "4c688ced9a32aec3de5167fa6469300e1793b68bd155de9bc595cf80f5fa1b79",
+  "08_dvr_video.py": "dc9ed7582669fecd074d4645fc2046e2ee321f50866e66b05d11af068116350c",
+  "09_widgets.py": "351e977829c963e4284fbd392f405382c4e946a9e885f8c46d4adf424e743ce9",
+  "10_settings.py": "ffeccfb0af8995cc49937dcaed5821ab6ecebb9f4311e06f5e9b33014d45dbbe",
+  "11_routers.py": "c176bd0d1573c710830781e264a1be41b1407646d9ed5e242e990cbc86e32e77",
+  "12_hotkey_dialogs.py": "7f1c1e98fa1e3730018dfe34655bfca0558ff77aa269933d357bf26585f8c4cc",
+  "13_mw_achv_admin.py": "f7220d7a1b453d8a3c6f6005cf6e14cc7d783f5f5255a53f7e866c39569fcd74",
+  "14_mw_card.py": "cfca885024548328f307bea12b41237577c54eb4fe6ce1c1c01be4dd66a8d4d0",
+  "15_mw_sd.py": "2e0216c6681961a6f4d103f4a6856e3686d6b0285260c77874f0f425ca0aaf8f",
+  "16_mw_card_comments.py": "045be1c82c6118bc1f06207dbf532e24b902883faa66cdacd217993aaf5e0073",
+  "17_mw_routers.py": "c5ed967e9c89ca166acf8288176b1ba230afa6d7dff18601f215c154264ef771",
+  "18_mw_dvr.py": "095b673ed560b9a734ccd3f1796ab8f00bad671a6a856a6780e47a1e3ee27bb9",
+  "19_mw_ping_scan_pc.py": "15edd4b017ba27d7f4f1973ddf0891a59c4dc4eb0b17e7e677eabc86d4a729d0",
+  "20_mw_tools.py": "1975ce0891d24286bce977f46f14a655bc3e0c6dea14475c7f6c2547f2f63221",
+  "21_mw_otbivki.py": "1d679b4c476df33d4c7c371b361801588027d9d9f9120e1ca49285c83fecda29",
+  "22_mw_sql.py": "ee94f1b64ea5af47b597b6416f6b22d5681b6e27d5a722b52ce195380be8b17f",
+  "23_mw_main.py": "2996f5ac01788cf15ef5ad1e62ab2022a8ae571dc2d1615611c454b8f6235c3e",
+  "24_ui_misc.py": "bbb352daffc822e01bb247630c62ccf8bcdbd6d97cfaef4c3bdba7a4944959cd",
+  "25_game_durak.py": "ec3e1e972b8f95fa49e66e588170173c7718b43e271f4ed8b50292864b6a345c",
+  "26_game_afk.py": "5ceea7df09cdd593ea843df24b12334c1539e8100ffbd9a124f6b54986c093af",
+  "27_game_avral.py": "7068386851a6d27c4eb9d2be32c6a6c27c11de2d62bd9a2a6ae35a71335ac664",
+  "28_game_tetris.py": "84dc9ac634630ce545f991dcd702aa2f837c9dbc57da9ce59e038cb398904954",
+  "29_pet.py": "46521baf73e2c5fe1efe8eeba2a379ca593849b69aee036ab5b3d6feb9aafe0e",
+  "30_pet_games.py": "e92088e0404758afbf9dfe5087b0923c4d0b8969130c4eeddbe5e6ee615a72db",
+  "31_pet_diary.py": "13b15c7fe45e2675572e84850b64bc61a7743d18edc3f88b3b4cbe66e8041372",
+  "32_pet_social.py": "b2fc823132bc36241b84fecffc9a4724fa4fcd8027831e5deaa17cee8b0dad3f",
+  "33_help.py": "5a90f0aec37eac6a76845e919443975aca4fa71642ac562f8bd2b379e62d5df5",
+  "34_pet_mouse.py": "db73c752eed3e8033db4f21962fa514abf665a73be3a90f5c27ef6dc52e1c6d9",
+  "35_app.py": "7a4845a0dbd912be74251c537e55faaadf4712e4fe65fedcf5f219cb5c208096"
+ }
+}
