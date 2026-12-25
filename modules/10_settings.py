@@ -708,6 +708,11 @@ class SettingsPanel(QWidget):
             return
         look = pet_look_clean(self.config.get("pet_look", {}))
         look[slot] = self._pet_wcmb[slot].currentData()
+        if slot == "species" and look.get("fur") in ("gray", "brown", "ginger"):
+            # у каждого вида свой привычный окрас: лиса рыжая, сова коричневая, мышка серая
+            look["fur"] = PET_SPECIES_FUR.get(look["species"], "gray")
+            cbf = self._pet_wcmb["fur"]
+            cbf.blockSignals(True); cbf.setCurrentIndex(max(0, cbf.findData(look["fur"]))); cbf.blockSignals(False)
         self._pet_set("pet_look", look)
         self._pet_preview_update()
         if slot == "species":
