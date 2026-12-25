@@ -932,8 +932,11 @@ class PetMouse(QWidget):
 
     def tail_tip(self):
         """Кончик хвоста в координатах окна (за него держится стикер)."""
-        if self.look_now().get("species") == "owl":
+        sp = self.look_now().get("species")
+        if sp == "owl":
             return QPointF(self.x - 20 * self.face, self.y - 7)
+        if sp == "fox":
+            return QPointF(self.x - 44 * self.face, self.y - 22)
         return QPointF(self.x - 47 * self.face, self.y - 15)
 
     # ── геометрия ────────────────────────────────────────────────────
@@ -953,12 +956,12 @@ class PetMouse(QWidget):
         lst = PET_PHRASES.get(kind_or_text)
         if lst:
             text = self._mood_phrase(kind_or_text)
-            if text is None and kind_or_text in PET_OWL_EXTRA and random.random() < 0.4 \
-                    and self.look_now().get("species") == "owl":
-                text = random.choice(PET_OWL_EXTRA[kind_or_text])
+            sp = self.look_now().get("species")
+            extra = PET_SPECIES_EXTRA.get(sp, {})
+            if text is None and kind_or_text in extra and random.random() < 0.4:
+                text = random.choice(extra[kind_or_text])
             text = text or random.choice(lst)
-            if text in PET_MOUSE_SQUEAKS and self.look_now().get("species") == "owl":
-                text = PET_MOUSE_SQUEAKS[text]
+            text = PET_SPECIES_SQUEAKS.get(sp, {}).get(text, text)
         else:
             text = kind_or_text
         self.bubble.say(text, self.anchor(), secs)
@@ -2301,6 +2304,23 @@ class PetMouse(QWidget):
         if self.cheese is None:
             return
         x, y = self.cheese[0], self.cheese[1]
+        if self.look_now().get("species") == "fox":
+            # горсть ягод: клубничка, две малинки, черничка и листик
+            p.setPen(Qt.NoPen)
+            p.setBrush(RawQColor(34, 139, 34))
+            leaf = QPainterPath()
+            leaf.moveTo(x - 2, y - 9); leaf.quadTo(x + 5, y - 15, x + 10, y - 11); leaf.quadTo(x + 4, y - 7, x - 2, y - 9)
+            p.drawPath(leaf)
+            for bx, by_, r, col in ((x - 7, y - 3.4, 3.4, (190, 24, 93)), (x - 1, y - 3.6, 3.6, (220, 38, 38)),
+                                    (x + 6, y - 3.2, 3.2, (79, 70, 229)), (x + 2, y - 8, 3.2, (225, 29, 72))):
+                p.setBrush(RawQColor(*col))
+                p.drawEllipse(QPointF(bx, by_), r, r)
+                p.setBrush(RawQColor(255, 255, 255, 150))
+                p.drawEllipse(QPointF(bx - r * 0.35, by_ - r * 0.35), r * 0.28, r * 0.28)
+            p.setBrush(RawQColor(255, 240, 200, 200))           # семечки на клубничке
+            for dx, dy in ((-1.6, -3.6), (0.6, -2.6), (-0.6, -1.6), (1.4, -4.6)):
+                p.drawEllipse(QPointF(x - 1 + dx + 0.6, y + dy - 0.4), 0.45, 0.6)
+            return
         if self.look_now().get("species") == "owl":
             # червячок: извивается, пока лежит
             t = time.time()
