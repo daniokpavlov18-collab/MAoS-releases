@@ -579,7 +579,7 @@ def pet_look_clean(look):
                 out[slot] = look[slot]
         if look.get("size") in PET_SIZES:
             out["size"] = look["size"]
-        if look.get("species") in ("mouse", "owl"):
+        if look.get("species") in ("mouse", "owl", "fox"):
             out["species"] = look["species"]
         try:
             f = float(look.get("fat", 0) or 0)
@@ -1396,3 +1396,300 @@ def pet_draw_owl(p, st, t, look, vy=0.0, state_t=1.0, holding=False, happy=0.0,
     p.restore()   # голова
     p.restore()   # покачивание
     p.restore()
+
+
+# ═════════════════════════════════════════════════════════════════════
+#  ЛИСИЧКА (скин): ест ягоды, тявкает, пушистый хвост
+# ═════════════════════════════════════════════════════════════════════
+PET_SPECIES["fox"] = "Лисичка 🦊"
+PET_FOX_EXTRA = {
+    "boop":  ["тяв!", "фыр!", "ай, носик!"],
+    "pet":   ["мрр… за ушком 💕", "хвостик не трогай… ладно, трогай", "я пушистая, да?"],
+    "idle":  ["тяв-тяв", "*распушила хвост*", "я хитрая, но добрая 🦊", "*прислушивается*", "ягодок бы…"],
+    "wake":  ["тяв? я не сплю!", "я просто свернулась клубочком"],
+    "drop":  ["я на все четыре лапы!", "фыр-р!"],
+    "fed":   ["ням! ягодки 💕", "кисло-сладко, то что надо", "фыр, вкусно!"],
+    "meme":  ["принесла в зубах 🦊"],
+    "wall":  ["тяв! стекло!"],
+}
+PET_FOX_SQUEAKS = {"пи!": "тяв!", "пи-и-и!": "тя-я-яв!", "пи-пи!": "тяв-тяв!", "пик!": "фыр!",
+                   "мрр… ой, пи-пи 💕": "мрр… ой, тяв-тяв 💕"}
+PET_SPECIES_EXTRA = {"owl": PET_OWL_EXTRA, "fox": PET_FOX_EXTRA}
+PET_SPECIES_SQUEAKS = {"owl": PET_MOUSE_SQUEAKS, "fox": PET_FOX_SQUEAKS}
+PET_SPECIES_FUR = {"owl": "brown", "fox": "ginger"}      # окрас по умолчанию при выборе вида
+
+# сыр → ягодка: «ягодка» женского рода, поэтому сначала целые обороты (мой сыр → моя ягодка,
+# винительный: «отнесу сыр» → «отнесу ягодку»), потом падежи по окончанию
+PET_FOX_SWAP = [
+    ("мой сыр", "моя ягодка"), ("Мой сыр", "Моя ягодка"), ("сыр мой", "ягодка моя"),
+    ("Сыр наш", "Ягодка наша"), ("сыр наш", "ягодка наша"), ("был сыр", "была ягодка"),
+    ("этот сыр", "эту ягодку"), ("отнесу сыр", "отнесу ягодку"), ("Отнести сыр", "Отнести ягодку"),
+    ("отнести сыр", "отнести ягодку"), ("вам сыр", "вам ягодку"), ("чую сыр", "чую ягодку"),
+    ("сыр заберу", "ягодку заберу"), ("снова сыр", "снова ягодку"), ("мем, сыр или", "мем, ягодку или"),
+    ("погладить, сыр,", "погладить, ягодки,"), ("Сапёр-сыр", "Сапёр-ягодка"),
+]
+_PET_FOX_FOOD = {"": "ягодка", "а": "ягодки", "у": "ягодке", "ом": "ягодкой", "е": "ягодке"}
+
+
+def _pet_fox_food_sub(m):
+    word = _PET_FOX_FOOD[(m.group(2) or "").lower()]
+    extra = len(m.group(1)) - 3                       # «сыыыр» → «ягооодка»
+    if extra > 0:
+        word = word[:2] + "о" * (extra + 1) + word[3:]
+    return _pet_case(m.group(1) + (m.group(2) or ""), word)
+
+
+_pet_txt_base = pet_txt
+
+
+def pet_txt(s, night=None, species=None):
+    """Как раньше, плюс лисичка: сыр → ягодка 🍓, мышка → лисичка 🦊, писк → тявканье."""
+    sp = species or _PET_SPECIES_NOW[0]
+    if sp != "fox" or not s or not isinstance(s, str):
+        return _pet_txt_base(s, night=night, species=species)
+    s = _pet_txt_base(s, night=night, species="mouse")        # ночная смена — как у всех
+    for a, b in PET_FOX_SWAP:
+        if a in s:
+            s = s.replace(a, b)
+    s = _PET_FOOD_RE.sub(_pet_fox_food_sub, s)
+    s = s.replace("🧀", "🍓")
+    s = s.replace("Мышки коллег", "Питомцы коллег").replace("МЫШКИ КОЛЛЕГ", "ПИТОМЦЫ КОЛЛЕГ")
+    s = s.replace("мышки коллег", "питомцы коллег").replace("мышек коллег", "питомцев коллег")
+    s = s.replace("мышкой коллег", "питомцем коллег").replace("мышке коллег", "питомцу коллег")
+    s = _PET_MOUSE_RE.sub(lambda m: _pet_case(m.group(0), "лисичк" + m.group(2).lower()), s)
+    s = s.replace("🐭", "🦊")
+    return s
+
+
+_pet_default_name_base = pet_default_name
+
+
+def pet_default_name(cfg):
+    look = (cfg or {}).get("pet_look") or {}
+    if isinstance(look, dict) and look.get("species") == "fox":
+        return "Лисичка"
+    return _pet_default_name_base(cfg)
+
+
+def pet_draw_fox(p, st, t, look, vy=0.0, state_t=1.0, holding=False, happy=0.0,
+                 blink=0.0, rel=40.0, backpack=False):
+    """Лисичка в профиль: (0,0) — лапки, смотрит вправо. Состояния — как у мышки."""
+    _n, c_fur, c_fd, c_bel, _u = PET_FURS.get(look.get("fur"), PET_FURS["ginger"])
+    fur, fur_d = RawQColor(*c_fur), RawQColor(*c_fd)
+    white = RawQColor(*[min(255, int(v * 0.35 + 255 * 0.65)) for v in c_bel])
+    sock = RawQColor(max(0, c_fd[0] - 90), max(0, c_fd[1] - 90), max(0, c_fd[2] - 90))   # тёмные «чулочки»
+    dark = RawQColor(17, 24, 39)
+    size = PET_SIZES.get(look.get("size"), PET_SIZES["m"])[1]
+    fat = max(0.0, min(1.0, float(look.get("fat", 0) or 0)))
+    moving = st in ("walk", "run", "stroll")
+    sp = 14 if st == "run" else (6 if st == "stroll" else 9)
+    bob = abs(math.sin(t * sp)) * (2.0 if st == "run" else 1.2) if moving else 0.0
+    breathe = math.sin(t * 2.2) * 0.6 if not moving else 0.0
+    squash = 1.0
+    if st == "sleep":
+        squash = 0.8
+    elif st in ("fall", "jump"):
+        squash = 1.08 if vy < 0 else 0.96
+    elif st == "boop":
+        squash = 0.9 + 0.1 * min(1.0, state_t / 0.3)
+    elif st == "stretch":
+        squash = 1.0 + 0.1 * math.sin(min(1.0, state_t / 1.2) * math.pi)
+
+    p.save()
+    p.scale(size, size)
+    p.translate(0, -bob)
+    bw, bh = 17 + 8 * fat, 9 + 10 * fat              # тело: у пухленькой — шире и выше
+    by = -9 - bh * 0.95                               # центр тела (ноги ниже)
+
+    # хвост — большой и пушистый, с белым кончиком
+    wag = math.sin(t * (6 if st in ("pet", "present", "eat", "wave") else 2.2))
+    if holding:
+        wag *= 0.15
+    def draw_tail():
+        tail = QPainterPath()
+        tail.moveTo(0, -4)
+        tail.cubicTo(-10, -13, -23, -13, -30, -4)
+        tail.cubicTo(-34, 2, -29, 9, -21, 7.5)
+        tail.cubicTo(-13, 6.5, -6, 6, 0, 5)
+        tail.closeSubpath()
+        p.setPen(QPen(RawQColor(c_fd[0], c_fd[1], c_fd[2], 150), 1.0))
+        p.setBrush(fur)
+        p.drawPath(tail)
+        p.setPen(Qt.NoPen)
+        tip = QPainterPath()
+        tip.addEllipse(QPointF(-27, 0), 7.5, 6.8)
+        p.setBrush(white)
+        p.drawPath(tip.intersected(tail))
+    if st != "sleep":
+        p.save()
+        p.translate(-bw + 3, by - 2)
+        p.rotate(-18 + wag * 9)
+        draw_tail()
+        p.restore()
+
+    # лапки (тонкие, тёмные)
+    p.setPen(Qt.NoPen)
+    leg_top = by + bh * 0.45
+    if st == "drag":
+        for i, fx_ in enumerate((-10, -5, 7, 12)):
+            yy = 2 + math.sin(t * 12 + i) * 2
+            p.setBrush(sock)
+            p.drawRoundedRect(QRectF(fx_ - 1.6, leg_top, 3.2, yy - leg_top), 1.6, 1.6)
+    elif st not in ("sleep", "hide"):
+        k = math.sin(t * sp) * (3.5 if moving else 0) * (1 - 0.4 * fat)
+        legs = ((-11 - 4 * fat + k, fur_d), (9 + 4 * fat - k, fur_d), (-7 - 4 * fat - k, sock), (13 + 4 * fat + k, sock))
+        for fx_, col in legs:
+            p.setBrush(col)
+            p.drawRoundedRect(QRectF(fx_ - 1.7, leg_top, 3.4, -leg_top - 0.5), 1.7, 1.7)
+            p.setBrush(sock)
+            p.drawEllipse(QPointF(fx_ + 0.8, -1.2), 2.6, 1.6)
+
+    # тело и белая грудка
+    p.save()
+    p.scale(1.0, squash)
+    p.setBrush(fur)
+    p.drawEllipse(QPointF(-2, by - breathe), bw, bh + breathe)
+    chest = QPainterPath()
+    chest.addEllipse(QPointF(bw * 0.62, by - bh * 0.05 - breathe * 0.5), 6.5 + 4 * fat, bh * 0.8)
+    body = QPainterPath()
+    body.addEllipse(QPointF(-2, by - breathe), bw, bh + breathe)
+    p.setBrush(white)
+    p.drawPath(chest.intersected(body))
+    p.restore()
+    if st == "sleep":                                  # спит клубочком: хвост укрывает лапки
+        p.save()
+        p.translate(-bw * 0.55, by + bh * 0.95)
+        p.scale(-1.05, 0.62)
+        p.rotate(-6 + wag * 2)
+        draw_tail()
+        p.restore()
+
+    if backpack:
+        p.setPen(QPen(RawQColor(30, 64, 175), 1.2))
+        p.setBrush(RawQColor(59, 130, 246))
+        p.drawRoundedRect(QRectF(-14, (by - bh - 10) * squash, 14, 15), 4, 4)
+        p.setPen(QPen(RawQColor(30, 64, 175), 2))
+        p.drawLine(QPointF(-2, (by - bh - 6) * squash), QPointF(6, (by - 2) * squash))
+        p.setPen(Qt.NoPen)
+
+    hx = 15 + 6 * fat
+    hy = (by - bh * 0.7) * squash - 8 - breathe
+    if st == "sleep":
+        hx, hy = 12 + 6 * fat, (by + 2) * squash          # спит клубочком: голова ниже
+    # лапка машет
+    if st == "wave":
+        p.save()
+        p.translate(10, by * squash)
+        p.rotate(-60 + math.sin(t * 10) * 25)
+        p.setBrush(fur_d)
+        p.drawRoundedRect(QRectF(-2, -15, 4, 15), 2, 2)
+        p.setBrush(sock)
+        p.drawEllipse(QPointF(0, -15), 2.8, 2.4)
+        p.restore()
+    # уши — треугольные, с тёмными кончиками
+    ear_tw = math.sin(t * 13) * 1.5 if st in ("pet", "boop") else 0.0
+    flat = 5 if (rel < -20 and st not in ("sleep", "pet", "eat")) else 0
+    for ox, col, inner in ((-6, fur_d, False), (1, fur, True)):
+        ear = QPainterPath()
+        ear.moveTo(hx + ox - 5, hy - 5)
+        ear.lineTo(hx + ox - 1 - flat, hy - 19 + ear_tw + flat * 0.8)
+        ear.lineTo(hx + ox + 5, hy - 6)
+        ear.closeSubpath()
+        p.setBrush(col)
+        p.drawPath(ear)
+        tipp = QPainterPath()
+        tipp.addEllipse(QPointF(hx + ox - 1 - flat, hy - 18 + ear_tw + flat * 0.8), 2.8, 3.4)
+        p.setBrush(sock)
+        p.drawPath(tipp.intersected(ear))
+        if inner:
+            inn = QPainterPath()
+            inn.moveTo(hx + ox - 2.2, hy - 6.5)
+            inn.lineTo(hx + ox - 1 - flat * 0.8, hy - 13 + ear_tw + flat * 0.6)
+            inn.lineTo(hx + ox + 2.2, hy - 7)
+            inn.closeSubpath()
+            p.setBrush(RawQColor(*c_bel))
+            p.drawPath(inn)
+    # голова с острой мордочкой
+    head = QPainterPath()
+    head.addEllipse(QPointF(hx, hy), 10.2, 9.2)
+    snout = QPainterPath()
+    snout.moveTo(hx + 3, hy - 5.5)
+    snout.quadTo(hx + 12, hy - 1, hx + 17, hy + 2)
+    snout.quadTo(hx + 12, hy + 7, hx + 1, hy + 7.5)
+    snout.closeSubpath()
+    hp = head.united(snout)
+    p.setBrush(fur)
+    p.drawPath(hp)
+    cheek = QPainterPath()                               # белые щёки и низ мордочки
+    cheek.moveTo(hx - 6, hy + 2)
+    cheek.quadTo(hx + 4, hy + 0.5, hx + 17, hy + 2.5)
+    cheek.lineTo(hx + 12, hy + 9)
+    cheek.lineTo(hx - 6, hy + 9)
+    cheek.closeSubpath()
+    p.setBrush(white)
+    p.drawPath(cheek.intersected(hp))
+    p.setBrush(dark)
+    p.drawEllipse(QPointF(hx + 16.6, hy + 1.8), 1.9, 1.6)   # носик
+    if happy > 0.2 or st in ("pet", "eat", "present", "wave") or look.get("face") == "blush" or fat > 0.5:
+        p.setBrush(RawQColor(244, 114, 182, 150 if look.get("face") == "blush" else 105))
+        p.drawEllipse(QPointF(hx + 2, hy + 3.6), 3.0 + 1.4 * fat, 2.0 + 1.0 * fat)
+
+    _pet_draw_neck(p, look.get("neck", "none"), hx, hy, t)
+
+    # глаз — миндалевидный
+    ex, ey = hx + 5.5, hy - 2.2
+    p.setPen(QPen(dark, 1.5, Qt.SolidLine, Qt.RoundCap))
+    if st in ("sleep", "yawn") or blink > 0:
+        p.drawArc(QRectF(ex - 2.6, ey - 1.5, 5.2, 3), 200 * 16, 140 * 16)
+    elif st in ("pet", "eat", "present", "boop", "wave", "stretch"):
+        arc = QPainterPath()
+        arc.moveTo(ex - 2.6, ey + 1.2)
+        arc.quadTo(ex, ey - 2.4, ex + 2.6, ey + 1.2)
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(arc)
+    elif st == "dizzy":
+        p.drawLine(QPointF(ex - 2.2, ey - 2.2), QPointF(ex + 2.2, ey + 2.2))
+        p.drawLine(QPointF(ex - 2.2, ey + 2.2), QPointF(ex + 2.2, ey - 2.2))
+    else:
+        p.setPen(Qt.NoPen)
+        p.setBrush(dark)
+        r = 2.7 if st in ("drag", "fall") else 2.2
+        eye = QPainterPath()
+        eye.moveTo(ex - r * 1.3, ey + 0.4)
+        eye.quadTo(ex, ey - r * 1.2, ex + r * 1.3, ey - 0.4)
+        eye.quadTo(ex, ey + r * 1.1, ex - r * 1.3, ey + 0.4)
+        p.drawPath(eye)
+        p.setBrush(RawQColor(255, 255, 255))
+        p.drawEllipse(QPointF(ex + 0.7, ey - 0.6), 0.75, 0.75)
+    if rel < -20 and st not in ("sleep", "dizzy", "pet", "eat"):
+        p.setPen(QPen(dark, 1.7, Qt.SolidLine, Qt.RoundCap))
+        p.drawLine(QPointF(ex - 3.2, ey - 5.5), QPointF(ex + 2.4, ey - 3.6))
+    # усики
+    p.setPen(QPen(RawQColor(55, 65, 81, 170), 0.8))
+    wv = math.sin(t * 7) * 1.0 if st in ("eat", "nibble") else 0.0
+    for dy, dy2 in ((2.4, 0.5), (3.6, 4.5)):
+        p.drawLine(QPointF(hx + 14, hy + dy), QPointF(hx + 23, hy + dy2 + wv))
+    # рот
+    p.setPen(Qt.NoPen)
+    if st in ("nibble", "eat"):
+        p.setBrush(RawQColor(127, 29, 29))
+        p.drawEllipse(QPointF(hx + 12.5, hy + 5.2), 2.4, 0.7 + abs(math.sin(t * 18)) * 2.0)
+    elif st == "yawn":
+        p.setBrush(RawQColor(127, 29, 29))
+        p.drawEllipse(QPointF(hx + 11.5, hy + 5.2), 3.0, 0.6 + math.sin(min(1.0, state_t / 1.6) * math.pi) * 3.0)
+
+    _pet_draw_face(p, look.get("face", "none"), hx, hy, ex, ey)
+    _pet_draw_hat(p, look.get("hat", "none"), hx, hy, t)
+    p.restore()
+
+
+_pet_draw_figure_base = pet_draw_figure
+
+
+def pet_draw_figure(p, st, t, look, vy=0.0, state_t=1.0, holding=False, happy=0.0,
+                    blink=0.0, rel=40.0, backpack=False):
+    if (look or {}).get("species") == "fox":
+        return pet_draw_fox(p, st, t, look, vy=vy, state_t=state_t, holding=holding, happy=happy,
+                            blink=blink, rel=rel, backpack=backpack)
+    return _pet_draw_figure_base(p, st, t, look, vy=vy, state_t=state_t, holding=holding, happy=happy,
+                                 blink=blink, rel=rel, backpack=backpack)
