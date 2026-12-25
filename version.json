@@ -1,8 +1,8 @@
 {
-  "version": "5.2.1",
+  "version": "5.2.2",
   "full_update": true,
   "zip_version": "5.1.1",
-  "changelog": "Добавлена лиса, Добавлена работа с AD, Добавлена работа с шаблонами через расширение",
+  "changelog": "Исправлена ошибка при открытии «Моих заявок»",
   "last_full": "5.1.1",
   "core": 1,
   "modules": "modules/index.json"
