@@ -1646,10 +1646,12 @@ class SdMyDialog(QDialog):
         self.tiles["done"][0].setToolTip("Показать заявки, выполненные сегодня")
         self.tiles["all"][0].clicked.connect(lambda: self._set_mode("open"))
         self.tiles["done"][0].clicked.connect(lambda: self._set_mode("done" if self.mode != "done" else "open"))
-        self.only_esc.toggled.connect(self._esc_status_filter)
+        self._last = None
         for b, key in ((self.only_late, "sd_f_late"), (self.only_urgent, "sd_f_urgent"), (self.only_esc, "sd_f_esc")):
-            b.setChecked(bool(cfg.get(key, False)))
+            b.setChecked(bool(cfg.get(key, False)))       # восстановить из настроек (статусы уже сохранены)
             b.toggled.connect(lambda val, _k=key: (cfg.__setitem__(_k, val), save_config(cfg), self.fill(self._last)))
+        # подключаем после восстановления: иначе сохранённая «Эскалация» дёргала фильтр до создания окна
+        self.only_esc.toggled.connect(self._esc_status_filter)
         v.addLayout(tiles)
         # ── поиск и сортировка ──
         fl = QHBoxLayout(); fl.setSpacing(8)
@@ -1746,6 +1748,8 @@ class SdMyDialog(QDialog):
         """«Эскалация» включена — в статусах оставляем только «Ожидание реакции подрядчика»;
         выключена — возвращаем статусы, какие были до неё."""
         cfg = self.win.config
+        if not hasattr(self, "hide_info"):
+            return
         if on:
             if "sd_esc_prev_hide" not in cfg:
                 cfg["sd_esc_prev_hide"] = sorted(self._hidden())
