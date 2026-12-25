@@ -579,7 +579,7 @@ def pet_look_clean(look):
                 out[slot] = look[slot]
         if look.get("size") in PET_SIZES:
             out["size"] = look["size"]
-        if look.get("species") in ("mouse", "owl", "fox"):
+        if look.get("species") in ("mouse", "owl", "fox", "bee"):
             out["species"] = look["species"]
         try:
             f = float(look.get("fat", 0) or 0)
@@ -1693,3 +1693,218 @@ def pet_draw_figure(p, st, t, look, vy=0.0, state_t=1.0, holding=False, happy=0.
                             blink=blink, rel=rel, backpack=backpack)
     return _pet_draw_figure_base(p, st, t, look, vy=vy, state_t=state_t, holding=holding, happy=happy,
                                  blink=blink, rel=rel, backpack=backpack)
+
+
+# ═════════════════════════════════════════════════════════════════════
+#  ПЧЁЛКА (скин): летает по окну, ест мёд, жужжит мемами
+# ═════════════════════════════════════════════════════════════════════
+PET_SPECIES["bee"] = "Пчёлка 🐝"
+# Свои фразы — в духе мемов про пчёл (без цитат из песен)
+PET_BEE_EXTRA = {
+    "boop":  ["жжж!", "бзз!", "эй, я при исполнении!", "не жалю, но могу"],
+    "pet":   ["щекотно крылышкам 💛", "мур-жжж", "я пушистая, а не толстая"],
+    "idle":  ["жжжужжу, значит существую", "кто пчёлок уважает? 🐝", "я не жалю — я мотивирую",
+              "мёд сам себя не соберёт", "дедлайн жужжит над ухом", "бзз… перезагрузи роутер",
+              "это мой улей — мои правила", "пчела-труженица на связи", "работаем, как пчёлки 🐝",
+              "жаль, что пятница не завтра. жжжаль", "тикетов больше, чем пчёл в улье",
+              "у меня лапки… и пыльца", "опыляю отбивки", "лечу по делам, не отвлекай",
+              "медовый месяц? нет, квартальный отчёт", "ж-ж-ж — это не просто так"],
+    "wake":  ["ж-ж… я не сплю, я в режиме экономии!", "уже лечу!"],
+    "drop":  ["я вообще-то летаю 🙄", "бзз! отпустили — полетела"],
+    "fed":   ["ммм, мёд 🍯", "сладко! жжж 💛", "вот это нектар!"],
+    "meme":  ["принесла в лапках 🐝"],
+    "wall":  ["бзз! стекло!", "жжж… где выход?"],
+}
+PET_BEE_SQUEAKS = {"пи!": "жжж!", "пи-и-и!": "жжжжж!", "пи-пи!": "бзз-бзз!", "пик!": "бзз!",
+                   "мрр… ой, пи-пи 💕": "мрр… ой, жжж 💕"}
+PET_SPECIES_EXTRA["bee"] = PET_BEE_EXTRA
+PET_SPECIES_SQUEAKS["bee"] = PET_BEE_SQUEAKS
+PET_SPECIES_FUR["bee"] = "ginger"          # рыжий окрас у пчёлки — медово-жёлтый
+
+# сыр → мёд: оба мужского рода, поэтому хватает падежей
+_PET_BEE_FOOD = {"": "мёд", "а": "мёда", "у": "мёду", "ом": "мёдом", "е": "мёде"}
+
+
+def _pet_bee_food_sub(m):
+    word = _PET_BEE_FOOD[(m.group(2) or "").lower()]
+    extra = len(m.group(1)) - 3                       # «сыыыр» → «мёёёд»
+    if extra > 0:
+        word = word[:1] + "ё" * (extra + 1) + word[2:]
+    return _pet_case(m.group(1) + (m.group(2) or ""), word)
+
+
+_pet_txt_before_bee = pet_txt
+
+
+def pet_txt(s, night=None, species=None):
+    """Плюс пчёлка: сыр → мёд 🍯, мышка → пчёлка 🐝, писк → жужжание."""
+    sp = species or _PET_SPECIES_NOW[0]
+    if sp != "bee" or not s or not isinstance(s, str):
+        return _pet_txt_before_bee(s, night=night, species=species)
+    s = _pet_txt_base(s, night=night, species="mouse")
+    s = _PET_FOOD_RE.sub(_pet_bee_food_sub, s)
+    s = s.replace("🧀", "🍯")
+    s = s.replace("Мышки коллег", "Питомцы коллег").replace("МЫШКИ КОЛЛЕГ", "ПИТОМЦЫ КОЛЛЕГ")
+    s = s.replace("мышки коллег", "питомцы коллег").replace("мышек коллег", "питомцев коллег")
+    s = s.replace("мышкой коллег", "питомцем коллег").replace("мышке коллег", "питомцу коллег")
+    s = _PET_MOUSE_RE.sub(lambda m: _pet_case(m.group(0), "пчёлк" + m.group(2).lower()), s)
+    s = s.replace("🐭", "🐝")
+    return s
+
+
+_pet_default_name_before_bee = pet_default_name
+
+
+def pet_default_name(cfg):
+    look = (cfg or {}).get("pet_look") or {}
+    if isinstance(look, dict) and look.get("species") == "bee":
+        return "Пчёлка"
+    return _pet_default_name_before_bee(cfg)
+
+
+PET_BEE_FLY = ("idle", "walk", "run", "stroll", "wave", "boop", "pet", "talk", "dizzy", "present", "fall", "jump")
+
+
+def pet_draw_bee(p, st, t, look, vy=0.0, state_t=1.0, holding=False, happy=0.0,
+                 blink=0.0, rel=40.0, backpack=False):
+    """Пчёлка в профиль: (0,0) — низ, смотрит вправо. Высоту полёта задаёт сам питомец."""
+    fur = look.get("fur")
+    if fur in (None, "gray", "ginger", "gold", "cream"):
+        body, body_d = RawQColor(250, 204, 21), RawQColor(217, 160, 6)     # медово-жёлтая
+    else:
+        _n, c1, c2, _b, _u = PET_FURS.get(fur, PET_FURS["ginger"])
+        body, body_d = RawQColor(*c1), RawQColor(*c2)
+    dark = RawQColor(28, 25, 23)
+    size = PET_SIZES.get(look.get("size"), PET_SIZES["m"])[1]
+    fat = max(0.0, min(1.0, float(look.get("fat", 0) or 0)))
+    flying = st in PET_BEE_FLY
+    p.save()
+    p.scale(size, size)
+    bob = math.sin(t * 6) * 1.5 if flying else 0.0
+    p.translate(0, -bob)
+    rx, ry = 15 + 6 * fat, 11 + 6 * fat
+    cy = -ry - 2                                         # центр брюшка
+    if st == "sleep":
+        cy += 1
+
+    # крылышки (за телом): машут быстро в полёте, сложены — когда сидит
+    flap = math.sin(t * 46) if flying else 0.25
+    p.setPen(QPen(RawQColor(148, 163, 184, 160), 0.8))
+    for k, (ox, sc) in enumerate(((-6, 1.0), (1, 0.85))):
+        p.save()
+        p.translate(ox, cy - ry * 0.55)
+        p.rotate(-35 + flap * 28 - k * 10)
+        p.setBrush(RawQColor(224, 242, 254, 150 if flying else 190))
+        p.drawEllipse(QPointF(0, -9 * sc), 6 * sc, 11 * sc)
+        p.restore()
+
+    # жало
+    p.setPen(Qt.NoPen)
+    p.setBrush(dark)
+    sting = QPainterPath()
+    sting.moveTo(-rx + 2, cy - 2.5)
+    sting.lineTo(-rx - 6, cy + 0.5)
+    sting.lineTo(-rx + 2, cy + 3)
+    sting.closeSubpath()
+    p.drawPath(sting)
+    # лапки
+    if st not in ("sleep", "hide"):
+        p.setPen(QPen(dark, 1.4, Qt.SolidLine, Qt.RoundCap))
+        sw = math.sin(t * 8) * (2 if flying else 0)
+        for lx in (-5, 1, 7):
+            p.drawLine(QPointF(lx, cy + ry * 0.8), QPointF(lx - 2 + sw, cy + ry * 0.8 + (4 if flying else 3)))
+        p.setPen(Qt.NoPen)
+    # брюшко в полоску
+    bodyp = QPainterPath()
+    bodyp.addEllipse(QPointF(-1, cy), rx, ry)
+    p.setBrush(body)
+    p.drawPath(bodyp)
+    p.save()
+    p.setClipPath(bodyp)
+    p.setBrush(dark)
+    for bx in (-rx * 0.55, -rx * 0.05, rx * 0.45):
+        p.drawRect(QRectF(-1 + bx - 2.6, cy - ry - 1, 5.2, 2 * ry + 2))
+    p.setBrush(RawQColor(255, 255, 255, 60))
+    p.drawEllipse(QPointF(-3, cy - ry * 0.5), rx * 0.6, ry * 0.3)
+    p.restore()
+    p.setBrush(body_d)
+    p.setBrush(Qt.NoBrush)
+    p.setPen(QPen(body_d, 0.8))
+    p.drawPath(bodyp)
+    p.setPen(Qt.NoPen)
+
+    if backpack:
+        p.setBrush(RawQColor(59, 130, 246))
+        p.drawRoundedRect(QRectF(-10, cy - ry - 7, 12, 10), 3, 3)
+
+    # голова
+    hx, hy = rx - 1, cy - ry * 0.35
+    if st == "sleep":
+        hy += 3
+    p.setBrush(dark)
+    p.drawEllipse(QPointF(hx, hy), 8.5, 8)
+    # усики
+    p.setPen(QPen(dark, 1.3, Qt.SolidLine, Qt.RoundCap))
+    tw = math.sin(t * 9) * 1.5 if st in ("pet", "boop", "eat") else 0
+    for ax, ay in ((2, -13), (6, -12)):
+        path = QPainterPath()
+        path.moveTo(hx + ax - 3, hy - 6)
+        path.quadTo(hx + ax, hy - 11 + tw, hx + ax + 2, ay + hy - 1 + tw)
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(path)
+    p.setPen(Qt.NoPen)
+    p.setBrush(dark)
+    for ax, ay in ((2, -13), (6, -12)):
+        p.drawEllipse(QPointF(hx + ax + 2, ay + hy - 1 + tw), 1.6, 1.6)
+    if happy > 0.2 or st in ("pet", "eat", "present", "wave") or look.get("face") == "blush" or fat > 0.5:
+        p.setBrush(RawQColor(244, 114, 182, 150))
+        p.drawEllipse(QPointF(hx + 3.5, hy + 3.5), 2.4, 1.6)
+
+    _pet_draw_neck(p, look.get("neck", "none"), hx - 2, hy + 1, t)
+
+    # глаз — большой и блестящий
+    ex, ey = hx + 3.5, hy - 1.5
+    if st in ("sleep", "yawn") or blink > 0:
+        p.setPen(QPen(RawQColor(255, 255, 255), 1.4, Qt.SolidLine, Qt.RoundCap))
+        p.drawArc(QRectF(ex - 2.6, ey - 1.2, 5.2, 3), 200 * 16, 140 * 16)
+        p.setPen(Qt.NoPen)
+    elif st == "dizzy":
+        p.setPen(QPen(RawQColor(255, 255, 255), 1.4))
+        p.drawLine(QPointF(ex - 2, ey - 2), QPointF(ex + 2, ey + 2))
+        p.drawLine(QPointF(ex - 2, ey + 2), QPointF(ex + 2, ey - 2))
+        p.setPen(Qt.NoPen)
+    else:
+        p.setBrush(RawQColor(255, 255, 255))
+        p.drawEllipse(QPointF(ex, ey), 3.4, 3.6)
+        p.setBrush(dark)
+        p.drawEllipse(QPointF(ex + 0.9, ey + 0.3), 2.0, 2.3)
+        p.setBrush(RawQColor(255, 255, 255))
+        p.drawEllipse(QPointF(ex + 1.5, ey - 0.6), 0.7, 0.7)
+    if rel < -20 and st not in ("sleep", "dizzy", "pet", "eat"):
+        p.setPen(QPen(RawQColor(255, 255, 255), 1.4, Qt.SolidLine, Qt.RoundCap))
+        p.drawLine(QPointF(ex - 3, ey - 5), QPointF(ex + 2.5, ey - 3.6))
+        p.setPen(Qt.NoPen)
+    # улыбка / рот
+    if st in ("eat", "nibble"):
+        p.setBrush(RawQColor(220, 38, 38))
+        p.drawEllipse(QPointF(hx + 6.5, hy + 4), 1.8, 0.6 + abs(math.sin(t * 18)) * 1.4)
+    else:
+        p.setPen(QPen(RawQColor(255, 255, 255, 200), 1.0, Qt.SolidLine, Qt.RoundCap))
+        p.drawArc(QRectF(hx + 3.5, hy + 1.5, 4.5, 3.5), 200 * 16, 120 * 16)
+        p.setPen(Qt.NoPen)
+
+    _pet_draw_face(p, look.get("face", "none"), hx - 1, hy, ex, ey)
+    _pet_draw_hat(p, look.get("hat", "none"), hx - 2, hy + 1, t)
+    p.restore()
+
+
+_pet_draw_figure_before_bee = pet_draw_figure
+
+
+def pet_draw_figure(p, st, t, look, vy=0.0, state_t=1.0, holding=False, happy=0.0,
+                    blink=0.0, rel=40.0, backpack=False):
+    if (look or {}).get("species") == "bee":
+        return pet_draw_bee(p, st, t, look, vy=vy, state_t=state_t, holding=holding, happy=happy,
+                            blink=blink, rel=rel, backpack=backpack)
+    return _pet_draw_figure_before_bee(p, st, t, look, vy=vy, state_t=state_t, holding=holding, happy=happy,
+                                       blink=blink, rel=rel, backpack=backpack)
