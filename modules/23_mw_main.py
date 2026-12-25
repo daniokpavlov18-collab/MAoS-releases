@@ -5,7 +5,7 @@
 
 
 
-class MainWindow(_MwAchvAdmin, _MwCard, _MwSd, _MwCardExtra, _MwRouters, _MwDvr, _MwPingScanPc, _MwTools, _MwOtbivki, _MwSql, QMainWindow):
+class MainWindow(_MwAchvAdmin, _MwCard, _MwSd, _MwCardExtra, _MwRouters, _MwDvr, _MwPingScanPc, _MwTools, _MwOtbivki, _MwSql, _MwAd, QMainWindow):
 
     RMS_EXE     = r"C:\Program Files (x86)\Remote Manipulator System - Viewer\rutview.exe"
     ATOL_EXE    = r"C:\Program Files (x86)\ATOL\Drivers10\KKT\bin\fptr10_t.exe"
@@ -1489,6 +1489,7 @@ class MainWindow(_MwAchvAdmin, _MwCard, _MwSd, _MwCardExtra, _MwRouters, _MwDvr,
             ("🎮  Развлечения",  self._tab_games()),
             ("📡  Роутеры",      self._tab_routers()),
             ("⌨️  Хоткеи",       self._tab_hotkeys()),
+            ("👤  AD",           self._tab_ad()),
         ]
         if is_admin_user():
             tab_defs_default.append(("🛡️  Админка", self._tab_admin()))
