@@ -1,8 +1,8 @@
 {
-  "version": "5.3.1",
+  "version": "5.3.2",
   "full_update": true,
   "zip_version": "5.1.1",
-  "changelog": "Радио, пчёлка, мемы в гостях, перетаскивание кнопки шаблона",
+  "changelog": "Музыка через ТГ бота",
   "last_full": "5.1.1",
   "core": 1,
   "modules": "modules/index.json"
