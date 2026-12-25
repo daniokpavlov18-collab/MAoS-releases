@@ -10,14 +10,49 @@ class _MwSd:
     # ═════════════════════════════════════════════════════════════════
     #  SD (Naumen): мои заявки, заявки магазина в карточке, настройки
     # ═════════════════════════════════════════════════════════════════
+    def _sd_ext_update(self):
+        """Кладёт новую версию расширения в его папку; расширение перезагрузится само.
+        Если через 3 минуты в браузере всё ещё старая сборка — подсказать нажать «Обновить»."""
+        if not sd_ext_autoupdate(self.config):
+            QTimer.singleShot(90 * 1000, self._sd_ext_verify)      # и проверить, что работает актуальная
+            return
+        QTimer.singleShot(3 * 60 * 1000, self._sd_ext_verify)
+
+    def _sd_ext_verify(self):
+        br = sd_bridge()
+        cur = globals().get("SD_EXT_BUILD", "")
+        if br.ext_build and br.ext_build != cur and not br.alive():
+            # было на связи со старой сборкой, а после обновления замолчало — Chrome мог его выключить
+            tray = getattr(self, "_tray_icon", None)
+            if tray is not None:
+                tray.showMessage("Расширение MAoS не отвечает",
+                                 "После обновления расширение не перезапустилось. Открой chrome://extensions, "
+                                 "включи «MAoS — мост к SD и шаблоны» и нажми «Обновить» (↻).",
+                                 QSystemTrayIcon.Warning, 12000)
+            return
+        if not br.ext_outdated():
+            return
+        logging.info("расширение: в браузере сборка %s, в папке %s — прошу нажать «Обновить»",
+                     br.ext_build, globals().get("SD_EXT_BUILD"))
+        tray = getattr(self, "_tray_icon", None)
+        if tray is not None:
+            tray.showMessage("Расширение MAoS обновлено",
+                             "Новая версия уже в папке расширения. Если шаблоны работают по-старому — "
+                             "chrome://extensions → «Обновить» (↻) на «MAoS — мост к SD и шаблоны».",
+                             QSystemTrayIcon.Information, 10000)
+
     def _sd_start(self):
         """Включает/выключает фоновый опрос «моих заявок» по настройке."""
         on = bool(self.config.get("sd_on", False))
         btn = getattr(self, "_sd_btn", None)
         if btn is not None:
             btn.setVisible(on)
-        if on and self.config.get("sd_bridge", True):
+        if self.config.get("sd_bridge", True):
+            # мост нужен и без заявок SD: через него расширение берёт отбивки и тему MAoS
             sd_bridge().start()                   # ждём расширение браузера на 127.0.0.1
+        if not getattr(self, "_sd_ext_checked", False):
+            self._sd_ext_checked = True
+            QTimer.singleShot(3000, self._sd_ext_update)   # новая версия расширения — в его папку
         w = getattr(self, "_sd_poll", None)
         if w is not None and (not on or not self.config.get("sd_me")):
             w.stop()
@@ -531,8 +566,12 @@ class _MwSd:
             except Exception as e:
                 log.setPlainText("❌ не сохранилось: %s" % e)
                 return
-            log.setPlainText("✅ расширение сохранено в:\n%s\n\nДальше — «Загрузить распакованное» в браузере "
-                             "(шаги выше)." % out)
+            self.config["sd_ext_dir"] = out          # сюда MAoS будет класть обновления расширения
+            save_config(self.config)
+            log.setPlainText("✅ расширение «мост к SD и шаблоны» сохранено в:\n%s\n\n"
+                             "Первый раз — «Загрузить распакованное» в браузере (шаги выше).\n"
+                             "Дальше расширение обновляется само вместе с MAoS — ничего нажимать не нужно.\n"
+                             "Отдельное расширение «Закрытие заявок: шаблон» удали, иначе будет две кнопки." % out)
             try:
                 if os.name == "nt":
                     os.startfile(out)
