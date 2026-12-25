@@ -185,7 +185,7 @@ NO_WINDOW     = subprocess.CREATE_NO_WINDOW
 ADMIN_BASE    = "https://i.api.kari.com"
 
 # ── Автообновление ────────────────────────────────────────────────────
-APP_VERSION = "5.1.1"                                          # ← текущая версия, меняй при каждом релизе
+APP_VERSION = "5.2.1"                                          # ← текущая версия, меняй при каждом релизе
 for _name in ("getOpenFileName", "getOpenFileNames", "getSaveFileName", "getExistingDirectory",
               "getOpenFileUrl", "getOpenFileUrls", "getSaveFileUrl", "getExistingDirectoryUrl"):
     if hasattr(QFileDialog, _name):
@@ -806,6 +806,10 @@ def save_common_otbivka(item):
     try:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(item, f, ensure_ascii=False, indent=2)
+        try:
+            _otb_refresh_bg()          # шаблоны в браузере увидят правку сразу
+        except Exception:
+            pass
         return True, item
     except Exception as e:
         return False, "Не удалось сохранить: %s" % e
