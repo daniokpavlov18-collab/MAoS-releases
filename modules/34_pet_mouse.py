@@ -708,15 +708,45 @@ class PetMouse(QWidget):
         payload = {"from": self._social.me, "owner": self.owner_name(), "pet": self.name,
                    "look": self.look_now(), "kind": kind, "text": text or "", "ts": time.time()}
         if kind == "meme":
-            payload["meme"] = list(random.choice(PET_TEXT_MEMES))
-        self._social.send(prof.get("user"), payload)
+            meme = self.pick_meme()
+            if meme[0] == "img":
+                # картинку коллега не увидит на моём диске — кладём копию на общую шару
+                def share_and_send(path=meme[1], pl=payload, to=prof.get("user")):
+                    pl["meme"] = ["img", path]
+                    try:
+                        if os.path.getsize(path) <= 4 * 1024 * 1024:
+                            d = os.path.join(PETS_DIR, "memes")
+                            os.makedirs(d, exist_ok=True)
+                            with open(path, "rb") as f:
+                                data = f.read()
+                            dst = os.path.join(d, hashlib.sha1(data).hexdigest()[:16] + os.path.splitext(path)[1].lower())
+                            if not os.path.exists(dst):
+                                with open(dst + ".part", "wb") as f:
+                                    f.write(data)
+                                os.replace(dst + ".part", dst)
+                            pl["meme"] = ["img", dst]
+                            for e in os.scandir(d):            # старше недели — убираем
+                                if time.time() - e.stat().st_mtime > 7 * 86400:
+                                    os.remove(e.path)
+                        else:
+                            raise OSError("большая картинка")
+                    except Exception as ex:
+                        logging.debug("мем коллеге: %s", ex)
+                        pl["meme"] = ["text", list(random.choice(PET_TEXT_MEMES))]
+                    self._social.send(to, pl)
+                threading.Thread(target=share_and_send, daemon=True).start()
+            else:
+                payload["meme"] = ["text", list(meme[1])]
+                self._social.send(prof.get("user"), payload)
+        else:
+            self._social.send(prof.get("user"), payload)
         self._visit_to = prof
         owner = prof.get("owner") or prof.get("user")
         self.drop_sticker()
         self.return_loot(quiet=True)
         if self.on_perch is not None:
             self.fall()
-        self.say({"cheese": "отнесу сыр %s 🧀🏃", "note": "передам %s! 🏃✉"}.get(
+        self.say({"cheese": "отнесу сыр %s 🧀🏃", "note": "передам %s! 🏃✉", "meme": "отнесу мем %s 🖼🏃"}.get(
             kind, "пойду в гости к %s 🏃") % owner, 2.0)
         self.fetch_side = 1 if self.x > self.win.width() / 2 else -1
         edge = self.win.width() + 60 if self.fetch_side > 0 else -60
@@ -933,6 +963,8 @@ class PetMouse(QWidget):
     def tail_tip(self):
         """Кончик хвоста в координатах окна (за него держится стикер)."""
         sp = self.look_now().get("species")
+        if sp == "bee":
+            return QPointF(self.x - 22 * self.face, self.y - 13 - getattr(self, "_alt_draw", 0.0))
         if sp == "owl":
             return QPointF(self.x - 20 * self.face, self.y - 7)
         if sp == "fox":
@@ -947,10 +979,46 @@ class PetMouse(QWidget):
         return 20.0, float(self.win.width() - 20)
 
     def _place(self):
-        self.move(int(self.x - self.W / 2), int(self.y - self.H + 4))
+        self.move(int(self.x - self.W / 2), int(self.y - self.H + 4 - getattr(self, "_alt_draw", 0.0)))
 
     def anchor(self):
-        return QPoint(int(self.x), int(self.y - self.H + 6))
+        return QPoint(int(self.x), int(self.y - self.H + 6 - getattr(self, "_alt_draw", 0.0)))
+
+    # ── пчёлка летает ───────────────────────────────────────────────
+    BEE_LAND = ("sleep", "eat", "nibble", "hide", "drag", "offscreen", "yawn", "stretch", "roll")
+
+    def _bee_fly(self, dt):
+        """У пчёлки поверх обычной логики есть высота полёта: в спокойных состояниях она
+        порхает по окну, садится — когда ест, спит, держит мем или лезет на кнопку."""
+        if self.look_now().get("species") != "bee":
+            self.alt = self._alt_draw = 0.0
+            return
+        fl = self._floor()
+        if self.state == "fall":                  # пчёлка не падает: зависает там, где отпустили
+            self.alt = max(0.0, min(fl - 90.0, fl - self.y))
+            self.y = fl
+            self.vx = self.vy = 0.0
+            self._set("idle")
+        if self.state == "drag":
+            self.alt = self._alt_draw = 0.0
+            return
+        now = time.time()
+        land = (self.state in self.BEE_LAND or self.on_perch is not None or self.sticker is not None
+                or self.loot is not None or self.cheese is not None or getattr(self, "guest", None) is not None)
+        if land:
+            target = 0.0
+        else:
+            if now >= getattr(self, "_alt_next", 0.0):
+                hi = max(40.0, fl - 150.0)
+                self._alt_tgt = random.uniform(25.0, hi) if random.random() < 0.8 else random.uniform(10.0, 40.0)
+                self._alt_next = now + random.uniform(3.0, 8.0)
+            target = getattr(self, "_alt_tgt", 30.0)
+        alt = getattr(self, "alt", 0.0)
+        # за мёдом пикирует быстро — чтобы есть уже сидя, а не в воздухе
+        sp = (90.0 if target > alt else (420.0 if self.cheese is not None else 120.0)) * dt
+        self.alt = alt + max(-sp, min(sp, target - alt))
+        hover = math.sin(self.phase * 3.0) * 4.0 if self.alt > 4 else 0.0
+        self._alt_draw = max(0.0, self.alt + hover)
 
     def say(self, kind_or_text, secs=2.6):
         lst = PET_PHRASES.get(kind_or_text)
@@ -1112,6 +1180,8 @@ class PetMouse(QWidget):
                 self.cheese[1] = self._floor(); self.cheese[3] = True
                 if self.state in ("idle", "walk", "pet", "boop"):
                     self._go(self.cheese[0], run=True)
+
+        self._bee_fly(dt)                         # пчёлка: высота полёта
 
         # украденная кнопка на хвосте
         if self.loot is not None:
@@ -2304,6 +2374,22 @@ class PetMouse(QWidget):
         if self.cheese is None:
             return
         x, y = self.cheese[0], self.cheese[1]
+        if self.look_now().get("species") == "bee":
+            # горшочек мёда
+            p.setPen(Qt.NoPen)
+            p.setBrush(RawQColor(180, 83, 9))
+            p.drawRoundedRect(QRectF(x - 9, y - 15, 18, 15), 6, 6)
+            p.setBrush(RawQColor(146, 64, 14))
+            p.drawRoundedRect(QRectF(x - 10, y - 17, 20, 4), 2, 2)
+            p.setBrush(RawQColor(250, 204, 21))
+            drip = QPainterPath()
+            drip.moveTo(x - 8, y - 14); drip.lineTo(x + 8, y - 14)
+            drip.quadTo(x + 7, y - 9, x + 4, y - 9); drip.quadTo(x + 2, y - 5, x, y - 9)
+            drip.quadTo(x - 4, y - 7, x - 8, y - 12); drip.closeSubpath()
+            p.drawPath(drip)
+            p.setBrush(RawQColor(255, 255, 255, 90))
+            p.drawEllipse(QPointF(x - 4, y - 6), 1.6, 2.6)
+            return
         if self.look_now().get("species") == "fox":
             # горсть ягод: клубничка, две малинки, черничка и листик
             p.setPen(Qt.NoPen)
