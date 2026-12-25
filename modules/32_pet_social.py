@@ -339,6 +339,22 @@ class PetSocial:
         threading.Thread(target=work, daemon=True).start()
 
 
+def _guest_meme(m):
+    """Мем из письма гостьи → вид, понятный стикеру: ("img", путь) или ("text", (эмодзи, текст)).
+    Старые версии MAoS присылают просто [эмодзи, текст]."""
+    try:
+        if isinstance(m, (list, tuple)) and len(m) == 2:
+            if m[0] == "img" and isinstance(m[1], str) and os.path.exists(m[1]):
+                return ("img", m[1])
+            if m[0] == "text" and isinstance(m[1], (list, tuple)) and len(m[1]) == 2:
+                return ("text", (str(m[1][0]), str(m[1][1])))
+            if m[0] not in ("img", "text"):
+                return ("text", (str(m[0]), str(m[1])))
+    except Exception:
+        pass
+    return ("text", tuple(random.choice(PET_TEXT_MEMES)))
+
+
 class PetGuest(QWidget):
     """Мышка коллеги в гостях: заходит с края, здоровается, оставляет
     подарок и уходит. Рисуется своей внешностью и с табличкой-именем."""
@@ -366,6 +382,26 @@ class PetGuest(QWidget):
         self.tx = max(host._bounds()[0] + 40, min(host._bounds()[1] - 40, host.x + 80 * self.side))
         self.hearts = 0
         self._last = time.time()
+        # мем — на хвосте, как у своего питомца (а не просто фразой)
+        self.sticker = None
+        self.meme_secs = 4.5
+        if visit.get("kind") == "meme":
+            self.meme = _guest_meme(visit.get("meme"))
+            try:
+                st = PetMemeSticker(self.win, self.meme)
+                st.dismissed.connect(self._meme_dismissed)
+                st.open_requested.connect(lambda m=self.meme: host.open_meme(m))
+                self.sticker = st
+                sw = st.card.width()
+                W = self.win.width()
+                # встаём так, чтобы стикер позади поместился в окно
+                if self.side > 0:
+                    self.tx = min(self.tx, W - 50 - sw)
+                else:
+                    self.tx = max(self.tx, 50 + sw)
+                self.meme_secs = 30.0 if self.meme[0] == "img" else min(70.0, 22.0 + len(self.meme[1][1]) * 0.4)
+            except Exception as e:
+                logging.debug("гость: мем: %s", e)
         self.setCursor(Qt.OpenHandCursor)
         self.setToolTip("%s — мышка %s" % (self.pname, self.owner))
         self.timer = QTimer(self)
@@ -376,11 +412,29 @@ class PetGuest(QWidget):
         self.show()
         self.raise_()
 
+    def _alt(self):
+        """Пчёлка-гостья порхает чуть над полом."""
+        if self.look.get("species") == "bee" and self.sticker is None:
+            return 26 + math.sin(self.t * 3) * 4
+        return 0.0
+
     def _place(self):
-        self.move(int(self.x - self.W / 2), int(self.y - self.H + 22))
+        self.move(int(self.x - self.W / 2), int(self.y - self.H + 22 - self._alt()))
 
     def anchor(self):
-        return QPoint(int(self.x), int(self.y - 62))
+        return QPoint(int(self.x), int(self.y - 62 - self._alt()))
+
+    def tail_tip(self):
+        sp, f = self.look.get("species"), self.face
+        dx, dy = {"owl": (20, 7), "fox": (44, 22), "bee": (22, 13)}.get(sp, (47, 15))
+        return QPointF(self.x - dx * f, self.y - dy - self._alt())
+
+    def _meme_dismissed(self):
+        st, self.sticker = self.sticker, None
+        if st is not None:
+            st.deleteLater()
+        if self.phase in ("greet", "gift"):
+            self.phase = "stay"; self.st = "idle"; self.state_t = 2.5
 
     def say(self, text, secs=3.0):
         self.bubble.say(text, self.anchor(), secs)
@@ -412,17 +466,26 @@ class PetGuest(QWidget):
                 self.phase = "gift"; self.st = "present"; self.state_t = 0.0
                 self._gift()
         elif self.phase == "gift":
-            if self.state_t > (9.0 if self.v.get("kind") in ("meme", "note") else 4.5):
+            if self.state_t > (self.meme_secs if self.v.get("kind") == "meme" else
+                               9.0 if self.v.get("kind") == "note" else 4.5):
                 self.phase = "stay"; self.st = "idle"; self.state_t = 0.0
         elif self.phase == "stay":
             if self.state_t > 4.0:
                 self.say(random.choice(["ну, я пошла 👋", "пока-пока!", "мне пора, %s ждёт" % self.owner]), 2.0)
                 self.phase = "out"; self.st = "walk"
-                self.tx = self.win.width() + 80.0 if self.side > 0 else -80.0
+                extra = 80.0 + (self.sticker.card.width() if self.sticker is not None else 0.0)
+                self.tx = self.win.width() + extra if self.side > 0 else -extra
         if self.st == "wave" and self.state_t > 2.0:
             self.st = "idle"
         self.y = host._floor()
         self._place()
+        if self.sticker is not None:                  # мем держится за хвост гостьи
+            try:
+                self.sticker.side = self.face
+                self.sticker.attach_to(self.tail_tip(), host._floor())
+                self.sticker.raise_()
+            except RuntimeError:
+                self.sticker = None
         self.bubble.check()
         if self.bubble.isVisible():
             self.bubble.follow(self.anchor())
@@ -454,12 +517,12 @@ class PetGuest(QWidget):
                 host.cheese = [self.x + 24 * self.face, self.y - 30, 0.0, False]
                 host._tease_cheese = False
         elif kind == "meme":
-            mm = self.v.get("meme") or random.choice(PET_TEXT_MEMES)
-            try:
-                ico, txt = mm
-            except Exception:
-                ico, txt = "🖼", str(mm)
-            self.say("%s %s" % (ico, txt), 9.0)
+            if self.sticker is not None:
+                self.say(random.choice(["%s передаёт мем 🖼", "мем от %s — свежий!", "%s сказал(а), тебе зайдёт 😄"])
+                         % self.owner, 3.0)
+            else:                                     # стикер не создался — хотя бы текстом
+                m = getattr(self, "meme", None) or ("text", random.choice(PET_TEXT_MEMES))
+                self.say("%s %s" % tuple(m[1]) if m[0] == "text" else "🖼 мем от %s" % self.owner, 9.0)
         elif kind == "note":
             pass
         else:
@@ -500,6 +563,12 @@ class PetGuest(QWidget):
 
     def close_guest(self):
         self.timer.stop()
+        if self.sticker is not None:
+            try:
+                self.sticker.deleteLater()
+            except RuntimeError:
+                pass
+            self.sticker = None
         try:
             self.bubble.hide(); self.bubble.deleteLater()
         except RuntimeError:
@@ -1073,10 +1142,11 @@ MAoS запомнит его для этой заявки.</p>
     dict(id="pet_looks", group="Мышка-питомец", title="Гардероб, подарки, задания", icon="👗", body="""
 <h1>👗 Гардероб</h1>
 {pic:pet_looks}
-<p><b>Настройки → Питомец → Гардероб</b>: кто (мышка, <b>сова 🦉</b> или <b>лисичка 🦊</b>), окрас,
-шапка, вещь на шею, очки и размер. Сова и лисичка — тот же питомец в другом облике: характер,
-отношения, дневник и игры общие. Сова вместо писка ухает и ест червячков 🐛, лисичка тявкает
-и ест ягоды 🍓 — во всех фразах, меню, играх и дневнике. От ягод лисичка тоже полнеет. Под Новый год питомец сам надевает
+<p><b>Настройки → Питомец → Гардероб</b>: кто (мышка, <b>сова 🦉</b>, <b>лисичка 🦊</b> или <b>пчёлка 🐝</b>), окрас,
+шапка, вещь на шею, очки и размер. Сова, лисичка и <b>пчёлка 🐝</b> — тот же питомец в другом облике:
+характер, отношения, дневник и игры общие. Сова вместо писка ухает и ест червячков 🐛, лисичка тявкает
+и ест ягоды 🍓, пчёлка жужжит, ест мёд 🍯 и летает по всему окну (садится, когда ест или спит) —
+во всех фразах, меню, играх и дневнике. От угощений все они полнеют. Под Новый год питомец сам надевает
 колпак и шарф (если ничего не надето).</p>
 <p>Часть вещей закрыта 🔒 — их мышка дарит сама:</p>
 <ul>
@@ -1277,7 +1347,8 @@ def help_pic(kind, maxw=640):
                ("idle", "", {"fur": "gray", "hat": "helmet", "neck": "badge", "face": "glasses"}),
                ("idle", "", {"species": "owl", "fur": "brown", "hat": "wizard", "neck": "medal"}),
                ("idle", "", {"species": "owl", "fur": "white", "hat": "santa", "neck": "scarf", "face": "glasses"}),
-               ("idle", "", {"species": "fox", "fur": "ginger", "hat": "beanie", "neck": "scarf"})]
+               ("idle", "", {"species": "fox", "fur": "ginger", "hat": "beanie", "neck": "scarf"}),
+               ("idle", "", {"species": "bee", "fur": "ginger", "neck": "bowtie"})]
     elif kind == "themes":
         try:
             ids = [(t["id"], t["name"]) for t in _theme.THEMES]
