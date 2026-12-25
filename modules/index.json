@@ -1,6 +1,6 @@
 {
  "app": "MAoS",
- "version": "5.3.1",
+ "version": "5.3.2",
  "core": 1,
  "modules": [
   {
@@ -171,7 +171,7 @@
  ],
  "sha256": {
   "theme.py": "d3d8b488cb5c64159e79eb056e3979fb7f3348debab9509f664fcc98e6d2b200",
-  "01_core.py": "f5f357237dabcc56d69fcc2c07960213ac6b073d874f13da31865d6cc9738395",
+  "01_core.py": "552f98f76f8771bc0f1f16efbb34b4dfb5284e02b17eec8f2f5295c760848c67",
   "02_workers.py": "32923b75d539e128f72e4da39dfdb7afb4a8f509b4103bcc2c5a50fc6ba2c899",
   "03_net.py": "e58f813343ec6626e220749c379ccf29e5b1bfeebd89d7f603990167de626d5e",
   "04_dvr_proto.py": "d986fa25ceff92c555ad7188481cd4be27daf72de78c8744667a82963c792e1f",
@@ -197,7 +197,7 @@
   "21_mw_otbivki.py": "8306191e2278d2beeb63a68c7dd941907b8fb0a17d94217459aeca0122e64d4b",
   "22_mw_sql.py": "ee94f1b64ea5af47b597b6416f6b22d5681b6e27d5a722b52ce195380be8b17f",
   "22b_mw_ad.py": "87d621b24b48dc9448114f1feb0edc0d4b37b058f70b229e357ee1c4c2bef414",
-  "22c_mw_radio.py": "9da7600fa9611333b655e5ba7e66e47a32ac3e125160ca54846cb879f7eed0cc",
+  "22c_mw_radio.py": "49991718254bdbebe7144a443129a90477931ed650a5be125ccc535bd03ddd9c",
   "23_mw_main.py": "21fb53207b5f19680f54ba7dfaf6b85b1253cf84d55568d9ab6e6a14ed16ccee",
   "24_ui_misc.py": "bbb352daffc822e01bb247630c62ccf8bcdbd6d97cfaef4c3bdba7a4944959cd",
   "25_game_durak.py": "ec3e1e972b8f95fa49e66e588170173c7718b43e271f4ed8b50292864b6a345c",
