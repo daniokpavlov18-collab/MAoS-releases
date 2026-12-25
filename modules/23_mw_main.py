@@ -5,7 +5,7 @@
 
 
 
-class MainWindow(_MwAchvAdmin, _MwCard, _MwSd, _MwCardExtra, _MwRouters, _MwDvr, _MwPingScanPc, _MwTools, _MwOtbivki, _MwSql, _MwAd, QMainWindow):
+class MainWindow(_MwAchvAdmin, _MwCard, _MwSd, _MwCardExtra, _MwRouters, _MwDvr, _MwPingScanPc, _MwTools, _MwOtbivki, _MwSql, _MwAd, _MwRadio, QMainWindow):
 
     RMS_EXE     = r"C:\Program Files (x86)\Remote Manipulator System - Viewer\rutview.exe"
     ATOL_EXE    = r"C:\Program Files (x86)\ATOL\Drivers10\KKT\bin\fptr10_t.exe"
@@ -867,6 +867,13 @@ class MainWindow(_MwAchvAdmin, _MwCard, _MwSd, _MwCardExtra, _MwRouters, _MwDvr,
             return
 
         event.accept()
+        try:                                         # радио: тишина и «я больше не слушаю»
+            if getattr(self, "_radio_player", None):
+                self._radio_player.stop()
+            if getattr(self, "_radio_on", False):
+                radio_heartbeat(False)
+        except Exception:
+            pass
 
         if hasattr(self, "_common_otb_timer"):
             self._common_otb_timer.stop()
@@ -1272,6 +1279,8 @@ class MainWindow(_MwAchvAdmin, _MwCard, _MwSd, _MwCardExtra, _MwRouters, _MwDvr,
         self.sip_toggle_btn.setCheckable(True)
         self.sip_toggle_btn.setChecked(True)
         self.sip_toggle_btn.clicked.connect(self._toggle_sip)
+        tb.addWidget(self._radio_build_mini())            # общее радио — в шапке
+        tb.addSpacing(6)
         tb.addWidget(self.sip_toggle_btn)
 
         self._line_btn = QPushButton("📋  Линия")
