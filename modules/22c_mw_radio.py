@@ -290,8 +290,9 @@ class _MwRadio:
             self._rd_q.setContextMenuPolicy(Qt.CustomContextMenu)
             self._rd_q.customContextMenuRequested.connect(self._radio_q_menu)
             v.addWidget(self._rd_q, 1)
-            self._rd_hint = lbl("mp3 до %d МБ · до %d треков в очереди от одного человека · "
-                                "правый клик по своему треку — убрать" % (RADIO_MAX_MB, RADIO_PER_USER),
+            self._rd_hint = lbl("mp3 до %d МБ · до %d треков от одного человека · правый клик по своему треку — "
+                                "убрать · 📱 трек можно прислать и боту (в личку, хоть с телефона), "
+                                "/radio — что играет" % (RADIO_MAX_MB, RADIO_PER_USER),
                                 "color:#475569;font-size:11px;")
             self._rd_hint.setWordWrap(True)
             v.addWidget(self._rd_hint)
