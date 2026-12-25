@@ -26,6 +26,10 @@ class _MwOtbivki:
                 json.dump(data, f, ensure_ascii=False, indent=2)
         except Exception as e:
             logging.error("otbivki save: %s", e)
+        try:
+            _otb_refresh_bg()          # шаблоны в браузере увидят правку сразу
+        except Exception:
+            pass
 
     def _tab_otbivki(self):
         import base64
