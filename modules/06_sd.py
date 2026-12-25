@@ -322,15 +322,10 @@ def _sd_resolved_since(self, me, since):
 
 
 SdClient.resolved_since = _sd_resolved_since
-SD_BRIDGE_FILES = {
-    'manifest.json': '{\n  "manifest_version": 3,\n  "name": "MAoS — мост к SD",\n  "version": "1.0",\n  "description": "Даёт MAoS брать данные из Naumen SD под твоей сессией в браузере — без второго входа и вылетов.",\n  "permissions": ["alarms", "storage"],\n  "host_permissions": ["https://sd.kari.com/*", "http://127.0.0.1:18765/*"],\n  "background": { "service_worker": "bg.js" },\n  "content_scripts": [{ "matches": ["https://sd.kari.com/sd/*"], "js": ["cs.js"], "run_at": "document_idle" }],\n  "action": { "default_title": "MAoS ↔ SD", "default_popup": "popup.html",\n              "default_icon": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" } },\n  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }\n}\n',
-    'bg.js': '// MAoS — мост к SD. Запросы к SD идут из браузера, под твоей сессией: MAoS не входит сам и не выбивает её.\nconst MAOS = "http://127.0.0.1:18765";\nconst SD = "https://sd.kari.com";\nconst tabs = new Map();            // открытые вкладки SD: tabId -> port\nlet running = false;\nlet pollCtl = null;                // прервать ожидание, чтобы сразу сказать MAoS «вкладка открыта»\n\nchrome.runtime.onConnect.addListener((p) => {\n  if (p.name !== "sd-tab") return;\n  const id = p.sender && p.sender.tab ? p.sender.tab.id : -1;\n  tabs.set(id, p);\n  p.onMessage.addListener(() => {});            // пинги вкладки держат воркер живым\n  p.onDisconnect.addListener(() => { tabs.delete(id); if (pollCtl) pollCtl.abort(); });\n  if (pollCtl) pollCtl.abort();\n  loop();\n});\n\nasync function setStatus(o) {\n  try { await chrome.storage.local.set({ status: Object.assign({ t: Date.now() }, o) }); } catch (e) {}\n}\n\nfunction askTab(id, path) {\n  return new Promise((res) => {\n    try {\n      chrome.tabs.sendMessage(id, { t: "sdfetch", path }, (r) => {\n        if (chrome.runtime.lastError || !r) res(null); else res(r);\n      });\n    } catch (e) { res(null); }\n  });\n}\n\nasync function viaTab(path) {\n  // сначала вкладки, что держат связь, потом любые открытые вкладки SD\n  const ids = [...tabs.keys()].reverse();\n  try {\n    const found = await chrome.tabs.query({ url: SD + "/sd/*" });\n    for (const t of found) if (!ids.includes(t.id)) ids.push(t.id);\n  } catch (e) {}\n  for (const id of ids) {\n    const r = await askTab(id, path);\n    if (r) return r;\n  }\n  return null;\n}\n\nasync function viaBg(path) {\n  try {\n    const r = await fetch(SD + path, { credentials: "include", headers: { "Accept": "application/json" } });\n    return { status: r.status, ctype: r.headers.get("content-type") || "", body: await r.text() };\n  } catch (e) {\n    return { status: 0, ctype: "", body: String(e) };\n  }\n}\n\nasync function exec(job) {\n  let r = await viaTab(job.path);\n  if (r) r.via = "tab"; else { r = await viaBg(job.path); r.via = "bg"; }\n  return r;\n}\n\nasync function loop() {\n  if (running) return;\n  running = true;\n  let idle = 0;\n  try {\n    while (true) {\n      let mode = tabs.size ? "tab" : "bg";\n      if (mode === "bg") {\n        try { if ((await chrome.tabs.query({ url: SD + "/sd/*" })).length) mode = "tab"; } catch (e) {}\n      }\n      let jobs = [];\n      try {\n        pollCtl = new AbortController();\n        const r = await fetch(MAOS + "/bridge/poll?wait=20&mode=" + mode + "&v=1",\n                              { headers: { "X-MAoS-Bridge": "1" }, signal: pollCtl.signal });\n        if (!r.ok) throw new Error("HTTP " + r.status);\n        jobs = (await r.json()).jobs || [];\n        await setStatus({ maos: true, mode });\n      } catch (e) {\n        if (e && e.name === "AbortError") continue;     // вкладка SD открылась/закрылась — опросить заново\n        await setStatus({ maos: false, mode, err: String(e) });\n        if (!tabs.size) break;\n        await new Promise((s) => setTimeout(s, 10000));\n        continue;\n      }\n      for (const j of jobs) {\n        const res = await exec(j);\n        res.id = j.id;\n        await fetch(MAOS + "/bridge/result", {\n          method: "POST",\n          headers: { "X-MAoS-Bridge": "1", "Content-Type": "application/json" },\n          body: JSON.stringify(res),\n        }).catch(() => {});\n        await setStatus({ maos: true, mode, last: j.path.slice(0, 70), code: res.status, via: res.via });\n      }\n      // без вкладки SD — послушать минуту и отпустить воркер до следующего будильника\n      if (!tabs.size && !jobs.length) { if (++idle >= 3) break; } else idle = 0;\n    }\n  } finally {\n    running = false;\n  }\n}\n\nchrome.alarms.create("maos", { periodInMinutes: 1 });\nchrome.alarms.onAlarm.addListener(loop);\nchrome.runtime.onStartup.addListener(loop);\nchrome.runtime.onInstalled.addListener(loop);\nloop();\n',
-    'cs.js': '// Вкладка SD: выполняет запросы MAoS здесь же — той же сессией, что у тебя открыта.\nlet port = null;\nfunction connect() {\n  try {\n    port = chrome.runtime.connect({ name: "sd-tab" });\n    port.onDisconnect.addListener(() => { port = null; setTimeout(connect, 2000); });\n  } catch (e) { setTimeout(connect, 5000); }\n}\nconnect();\nsetInterval(() => { try { port && port.postMessage({ t: "ping" }); } catch (e) {} }, 20000);\nchrome.runtime.onMessage.addListener((msg, sender, send) => {\n  if (!msg || msg.t !== "sdfetch" || typeof msg.path !== "string" || !msg.path.startsWith("/sd/services/rest/")) return;\n  fetch(msg.path, { credentials: "same-origin", headers: { "Accept": "application/json" } })\n    .then(async (r) => send({ status: r.status, ctype: r.headers.get("content-type") || "", body: await r.text() }))\n    .catch((e) => send({ status: 0, ctype: "", body: String(e) }));\n  return true;\n});\n',
-    'popup.html': '<!doctype html><html><head><meta charset="utf-8"><style>\nbody{font:13px Segoe UI,Arial;background:#0f1118;color:#e2e8f0;margin:0;padding:12px 14px;width:270px}\nh1{font-size:14px;margin:0 0 8px}.r{margin:4px 0}.ok{color:#4ade80}.bad{color:#f87171}.m{color:#94a3b8;font-size:12px}\n</style></head><body><h1>🎫 MAoS ↔ SD</h1><div id="s" class="m">…</div><script src="popup.js"></script></body></html>\n',
-    'popup.js': 'chrome.storage.local.get("status", ({ status }) => {\n  const el = document.getElementById("s");\n  if (!status) { el.textContent = "Ещё не запускался. Открой SD во вкладке и запусти MAoS."; return; }\n  const ago = Math.round((Date.now() - status.t) / 1000);\n  el.innerHTML =\n    \'<div class="r">MAoS: \' + (status.maos ? \'<span class="ok">подключён ✓</span>\' : \'<span class="bad">не отвечает</span> — запущен ли MAoS?\') + \'</div>\' +\n    \'<div class="r">Режим: \' + (status.mode === "tab" ? "через открытую вкладку SD" : "в фоне (вкладка SD не открыта)") + \'</div>\' +\n    (status.last ? \'<div class="r m">Последний запрос: код \' + status.code + (status.code == 420 || status.code == 401 ? \' — <span class="bad">в SD не выполнен вход</span>\' : \'\') + \'</div>\' : \'\') +\n    \'<div class="r m">\' + ago + \' с назад</div>\';\n});\n',
-}
+# Файлы расширения (SD_BRIDGE_FILES) — в модуле 06b_sd_ext.py, он собирается из папки extension
+# командой `python maos_tool.py check`.
 SD_BRIDGE_PORT = 18765
-SD_BRIDGE_VERSION = "1.0"
+SD_BRIDGE_VERSION = "2.0"
 
 
 class SdBridge:
@@ -349,15 +344,24 @@ class SdBridge:
         self.srv = None
         self.error = ""
         self.bg_bad_until = 0.0
+        self.ext_build = ""
 
     def alive(self):
         return time.time() - self.last_seen < 45
+
+    def ext_outdated(self):
+        """Расширение на связи, но работает старая сборка (MAoS уже положил новую)."""
+        cur = globals().get("SD_EXT_BUILD", "")
+        return bool(self.alive() and cur and self.ext_build and self.ext_build != cur)
 
     def describe(self):
         if not self.srv:
             return "❌ мост не запущен: %s" % (self.error or "?")
         if not self.alive():
             return "⚪ расширение не подключено (браузер закрыт или расширение не установлено)"
+        if self.ext_outdated():
+            return ("🟡 расширение старой версии — открой chrome://extensions и нажми «Обновить» (↻) "
+                    "на «MAoS — мост к SD и шаблоны»")
         if self.mode != "tab":
             return ("🟡 расширение подключено, но вкладка SD не открыта — пока MAoS входит в SD сам. "
                     "Открой SD в браузере, и MAoS переключится на твою сессию.")
@@ -427,11 +431,18 @@ class SdBridge:
                 u = _up.urlsplit(self.path)
                 q = _up.parse_qs(u.query)
                 if u.path == "/bridge/hello":
-                    return self._send(200, {"app": "MAoS", "sd": SD_BASE, "v": SD_BRIDGE_VERSION})
+                    return self._send(200, {"app": "MAoS", "sd": SD_BASE, "v": SD_BRIDGE_VERSION,
+                                            "ext": globals().get("SD_EXT_BUILD", "")})
+                if u.path == "/bridge/theme":         # цвета текущей темы MAoS — для расширения
+                    return self._send(200, sd_bridge_theme())
+                if u.path == "/bridge/otb":           # отбивки для шаблонов решения
+                    items, total = sd_bridge_otbivki()
+                    return self._send(200, {"items": items, "total": total})
                 if u.path != "/bridge/poll":
                     return self._send(404, {})
                 br.last_seen = time.time()
                 br.mode = (q.get("mode") or [""])[0]
+                br.ext_build = (q.get("b") or [""])[0]       # какая сборка расширения сейчас работает
                 if br.mode == "tab":
                     br.bg_bad_until = 0.0
                 wait = max(0.0, min(25.0, float((q.get("wait") or ["20"])[0] or 20)))
@@ -484,10 +495,123 @@ class SdBridge:
             self.srv = None
             return False
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        _otb_refresh_bg()                         # отбивки для шаблонов — заранее, пока никто не ждёт
         return True
 
 
 _SD_BRIDGE = [None]
+_SD_OTB = {"items": None, "total": 0, "t": 0.0, "lock": threading.Lock(), "busy": False,
+           "files": {}, "my_mtime": None, "my_items": []}
+
+
+def _otb_plain(item):
+    """Текст отбивки: поле text, а если его нет — html без тегов."""
+    t = item.get("text") or ""
+    if not t.strip() and item.get("html"):
+        import html as _html
+        h = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>", "\n", item.get("html", ""))
+        t = _html.unescape(re.sub(r"<[^>]+>", "", h))
+    return t
+
+
+def _otb_refresh():
+    """Перечитывает отбивки. Общие с шары — только изменившиеся файлы (по времени изменения),
+    так что обычно это один листинг папки, а не чтение сотен файлов."""
+    c = _SD_OTB
+    allx = []
+    try:
+        mt = os.path.getmtime(OTBIVKI_FILE)
+        if mt != c["my_mtime"]:
+            with open(OTBIVKI_FILE, "r", encoding="utf-8") as f:
+                c["my_items"] = json.load(f).get("items") or []
+            c["my_mtime"] = mt
+    except Exception:
+        c["my_items"], c["my_mtime"] = [], None
+    allx += [(it, "my") for it in c["my_items"]]
+    files = {}
+    try:
+        if os.path.isdir(COMMON_OTB_DIR):
+            for e in os.scandir(COMMON_OTB_DIR):
+                if not e.name.endswith(".json"):
+                    continue
+                try:
+                    mt = e.stat().st_mtime
+                    old = c["files"].get(e.name)
+                    if old and old[0] == mt:
+                        files[e.name] = old
+                        continue
+                    with open(e.path, "r", encoding="utf-8") as f:
+                        files[e.name] = (mt, json.load(f))
+                except Exception:
+                    continue
+    except Exception as ex:
+        logging.debug("общие отбивки для расширения: %s", ex)
+        files = c["files"]                       # шара недоступна — оставляем то, что было
+    c["files"] = files
+    allx += [(d, "common") for _, d in files.values() if isinstance(d, dict)]
+    out = []
+    for it, src in allx:
+        text = _otb_plain(it)
+        if "[ПРОБЛЕМА]" not in text and "[РЕШЕНИЕ]" not in text:
+            continue
+        out.append({"id": str(it.get("id", "")), "title": it.get("title", ""), "category": it.get("category", ""),
+                    "text": text[:20000], "src": src})
+    out.sort(key=lambda x: (x["category"], x["title"]))
+    c.update(items=out, total=len(allx), t=time.time())
+
+
+def _otb_refresh_bg():
+    c = _SD_OTB
+    with c["lock"]:
+        if c["busy"]:
+            return
+        c["busy"] = True
+
+    def run():
+        try:
+            _otb_refresh()
+        except Exception as e:
+            logging.debug("отбивки для расширения: %s", e)
+        finally:
+            c["busy"] = False
+    threading.Thread(target=run, daemon=True).start()
+
+
+def sd_bridge_theme():
+    """Ключевые цвета активной темы MAoS: расширение красит ими окно шаблона."""
+    try:
+        pal = _theme.current()
+        hx = lambda c: "#%02x%02x%02x" % tuple(int(v) for v in c[:3])
+        return {"id": pal.id, "name": pal.name, "light": bool(pal.light),
+                "bg": hx(pal.bg1), "bg2": hx(pal.bg2), "card": hx(pal.card), "line": hx(pal.border),
+                "text": hx(pal.text), "muted": hx(pal.muted), "accent": hx(pal.accent), "accent2": hx(pal.accent2)}
+    except Exception as e:
+        logging.debug("тема для расширения: %s", e)
+        return {"id": "", "light": False}
+
+
+def sd_bridge_otbivki():
+    """Отбивки-шаблоны для расширения. Отвечает сразу из памяти, а обновляет в фоне
+    (раз в 30 с при запросах): чтение сетевой шары не задерживает открытие шаблона."""
+    c = _SD_OTB
+    if c["items"] is None:                       # самый первый раз — придётся подождать
+        with c["lock"]:
+            first = c["items"] is None and not c["busy"]
+            if first:
+                c["busy"] = True
+        if first:
+            try:
+                _otb_refresh()
+            finally:
+                c["busy"] = False
+        else:
+            for _ in range(100):
+                if c["items"] is not None:
+                    break
+                time.sleep(0.1)
+    elif time.time() - c["t"] > 30:
+        _otb_refresh_bg()
+    return c["items"] or [], c["total"]
 
 
 def sd_bridge():
@@ -499,6 +623,11 @@ def sd_bridge():
 def sd_bridge_save(folder):
     """Распаковывает расширение в папку (для «Загрузить распакованное» в браузере)."""
     os.makedirs(folder, exist_ok=True)
+    for old in ("bg.js", "cs.js", "popup.js"):          # файлы версии 1.0 — теперь sw.js / sd_cs.js
+        try:
+            os.remove(os.path.join(folder, old))
+        except OSError:
+            pass
     for name, text in SD_BRIDGE_FILES.items():
         with open(os.path.join(folder, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
@@ -519,6 +648,47 @@ def sd_bridge_save(folder):
         p.end()
         pm.save(os.path.join(folder, "icon%d.png" % sz), "PNG")
     return folder
+
+
+def sd_ext_find_dir(cfg):
+    """Папка, из которой загружено расширение: запомненная при сохранении, иначе — обычные места."""
+    cands = [cfg.get("sd_ext_dir", "")] if cfg.get("sd_ext_dir") else []
+    home = os.path.expanduser("~")
+    for base in (os.path.join(home, "Documents"), os.path.join(home, "Desktop"), os.path.join(home, "Downloads"), home):
+        cands.append(os.path.join(base, "MAoS SD bridge"))
+    for d in cands:
+        try:
+            with open(os.path.join(d, "manifest.json"), encoding="utf-8") as f:
+                if "MAoS" in f.read():
+                    return d
+        except Exception:
+            continue
+    return ""
+
+
+def sd_ext_autoupdate(cfg):
+    """После обновления MAoS: если в папке расширения старая сборка — перезаписать файлы.
+    Расширение заметит это само (по номеру сборки) и перезагрузится. Возвращает папку или ''."""
+    build = globals().get("SD_EXT_BUILD", "")
+    d = sd_ext_find_dir(cfg)
+    if not build or not d:
+        return ""
+    try:
+        with open(os.path.join(d, "build.js"), encoding="utf-8") as f:
+            if build in f.read():
+                return ""
+    except Exception:
+        pass
+    try:
+        sd_bridge_save(d)
+    except Exception as e:
+        logging.warning("расширение: не удалось обновить %s: %s", d, e)
+        return ""
+    if cfg.get("sd_ext_dir") != d:
+        cfg["sd_ext_dir"] = d
+        save_config(cfg)
+    logging.info("расширение браузера обновлено до сборки %s в %s", build, d)
+    return d
 
 
 _SD_CLIENT = [None]
