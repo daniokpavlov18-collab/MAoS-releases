@@ -185,7 +185,7 @@ NO_WINDOW     = subprocess.CREATE_NO_WINDOW
 ADMIN_BASE    = "https://i.api.kari.com"
 
 # ── Автообновление ────────────────────────────────────────────────────
-APP_VERSION = "5.2.1"                                          # ← текущая версия, меняй при каждом релизе
+APP_VERSION = "5.2.2"                                          # ← текущая версия, меняй при каждом релизе
 for _name in ("getOpenFileName", "getOpenFileNames", "getSaveFileName", "getExistingDirectory",
               "getOpenFileUrl", "getOpenFileUrls", "getSaveFileUrl", "getExistingDirectoryUrl"):
     if hasattr(QFileDialog, _name):
