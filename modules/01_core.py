@@ -185,7 +185,7 @@ NO_WINDOW     = subprocess.CREATE_NO_WINDOW
 ADMIN_BASE    = "https://i.api.kari.com"
 
 # ── Автообновление ────────────────────────────────────────────────────
-APP_VERSION = "5.3.2"                                          # ← текущая версия, меняй при каждом релизе
+APP_VERSION = "5.4.0"                                          # ← текущая версия, меняй при каждом релизе
 for _name in ("getOpenFileName", "getOpenFileNames", "getSaveFileName", "getExistingDirectory",
               "getOpenFileUrl", "getOpenFileUrls", "getSaveFileUrl", "getExistingDirectoryUrl"):
     if hasattr(QFileDialog, _name):
@@ -450,11 +450,12 @@ def problem_shops(days=7):
 FLAGS_FILE  = r"\\RU-EKT-B1-PWS96\MAoS_Records\flags.json"
 FLAGS_CACHE = os.path.join(os.path.expanduser("~"), ".maos_flags_cache.json")
 FEATURE_FLAGS = [
-    ("games",      "🎮", "Все игры",                       "Тетрис, Дурак, АФК Герой, Support Survivors не запускаются, открытые закрываются"),
+    ("games",      "🎮", "Все игры",                       "Тетрис, Дурак, АФК Герой, Support Survivors, Скоропечать не запускаются, открытые закрываются"),
     ("afk",        "⚔", "АФК Герой",                       "вместе с ареной и рейтингом"),
     ("survivors",  "🎧", "Support Survivors",              "открытое окно игры закрывается"),
     ("tetris",     "🧱", "Тетрис",                          ""),
     ("durak",      "🃏", "Дурак онлайн",                    ""),
+    ("typing",     "⌨", "Скоропечать",                     "тренажёр печати и его таблица рекордов"),
     ("card_ping",  "🟢", "Живые пинги в карточке",          "кружки доступности в карточке не обновляются"),
     ("net_sync",   "🌐", "Копирование сетевых реквизитов", "Excel не копируется на шару (просмотр остаётся)"),
     ("timeline",   "🕓", "Запись хронологии",               "просмотры карточек и обрывы связи не записываются"),
@@ -462,7 +463,7 @@ FEATURE_FLAGS = [
     ("dvr_audio",  "🔊", "Звук видеорегистраторов",         "звук выключается и не включается"),
 ]
 FEATURE_TITLES = {k: t for k, _i, t, _d in FEATURE_FLAGS}
-_GAME_FLAGS = {"afk", "survivors", "tetris", "durak"}
+_GAME_FLAGS = {"afk", "survivors", "tetris", "durak", "typing"}
 _REMOTE_DISABLED = set()
 
 
