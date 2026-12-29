@@ -1,6 +1,6 @@
 {
  "app": "MAoS",
- "version": "5.3.2",
+ "version": "5.4.0",
  "core": 1,
  "modules": [
   {
@@ -141,6 +141,10 @@
    "file": "28_game_tetris.py"
   },
   {
+   "name": "game_typing",
+   "file": "28b_game_typing.py"
+  },
+  {
    "name": "pet",
    "file": "29_pet.py"
   },
@@ -171,7 +175,7 @@
  ],
  "sha256": {
   "theme.py": "d3d8b488cb5c64159e79eb056e3979fb7f3348debab9509f664fcc98e6d2b200",
-  "01_core.py": "552f98f76f8771bc0f1f16efbb34b4dfb5284e02b17eec8f2f5295c760848c67",
+  "01_core.py": "127089a1629046b6071cf7cefb073a0bc7dfea06ed598e1a942602996e5e7a28",
   "02_workers.py": "32923b75d539e128f72e4da39dfdb7afb4a8f509b4103bcc2c5a50fc6ba2c899",
   "03_net.py": "e58f813343ec6626e220749c379ccf29e5b1bfeebd89d7f603990167de626d5e",
   "04_dvr_proto.py": "d986fa25ceff92c555ad7188481cd4be27daf72de78c8744667a82963c792e1f",
@@ -193,7 +197,7 @@
   "17_mw_routers.py": "c5ed967e9c89ca166acf8288176b1ba230afa6d7dff18601f215c154264ef771",
   "18_mw_dvr.py": "095b673ed560b9a734ccd3f1796ab8f00bad671a6a856a6780e47a1e3ee27bb9",
   "19_mw_ping_scan_pc.py": "15edd4b017ba27d7f4f1973ddf0891a59c4dc4eb0b17e7e677eabc86d4a729d0",
-  "20_mw_tools.py": "1975ce0891d24286bce977f46f14a655bc3e0c6dea14475c7f6c2547f2f63221",
+  "20_mw_tools.py": "469fcaa93217dfa522fcfe3cc31291381e75d67d75c6b45b6b6df47d96dc6c36",
   "21_mw_otbivki.py": "8306191e2278d2beeb63a68c7dd941907b8fb0a17d94217459aeca0122e64d4b",
   "22_mw_sql.py": "ee94f1b64ea5af47b597b6416f6b22d5681b6e27d5a722b52ce195380be8b17f",
   "22b_mw_ad.py": "87d621b24b48dc9448114f1feb0edc0d4b37b058f70b229e357ee1c4c2bef414",
@@ -204,10 +208,11 @@
   "26_game_afk.py": "5ceea7df09cdd593ea843df24b12334c1539e8100ffbd9a124f6b54986c093af",
   "27_game_avral.py": "7068386851a6d27c4eb9d2be32c6a6c27c11de2d62bd9a2a6ae35a71335ac664",
   "28_game_tetris.py": "84dc9ac634630ce545f991dcd702aa2f837c9dbc57da9ce59e038cb398904954",
+  "28b_game_typing.py": "6abcb11e7bf83f785b839999f977b1167469711f6071ebc0836c04806a12ad2c",
   "29_pet.py": "46521baf73e2c5fe1efe8eeba2a379ca593849b69aee036ab5b3d6feb9aafe0e",
   "30_pet_games.py": "e92088e0404758afbf9dfe5087b0923c4d0b8969130c4eeddbe5e6ee615a72db",
   "31_pet_diary.py": "3d272fa4f00e0c753f77dc1b894d84a14bd7cd67d81dc8cbd91748af5a72364a",
-  "32_pet_social.py": "d4fcbc60fa846d9531fd0bd20c06c06d6140aeaf96041e6d5446b0a1b82cf1ed",
+  "32_pet_social.py": "42b9b171f9c0635c399faa0a4a258472f26e6879b510251c536bf77933ffc7ce",
   "33_help.py": "5a90f0aec37eac6a76845e919443975aca4fa71642ac562f8bd2b379e62d5df5",
   "34_pet_mouse.py": "8e4d8f3b9baed216c5bc062bd2eb128e43b2ab568756f76e8d59ddcaff93fc1f",
   "35_app.py": "7a4845a0dbd912be74251c537e55faaadf4712e4fe65fedcf5f219cb5c208096"
