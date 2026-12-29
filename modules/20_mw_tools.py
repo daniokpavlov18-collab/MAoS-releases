@@ -132,6 +132,31 @@ class _MwTools:
             av_cl.addWidget(ww)
         game_cards.append(av_card)
 
+        # Скоропечать — тренажёр скорости печати
+        ty_card = QWidget()
+        ty_card.setStyleSheet(
+            "QWidget{background:rgba(255,255,255,0.04);"
+            "border:1px solid rgba(255,255,255,0.08);border-radius:14px;}")
+        ty_card.setFixedWidth(220)
+        ty_cl = QVBoxLayout(ty_card); ty_cl.setContentsMargins(20,20,20,20); ty_cl.setSpacing(10)
+        ty_ico = QLabel("⌨️"); ty_ico.setAlignment(Qt.AlignHCenter)
+        ty_ico.setStyleSheet("font-size:36px;background:transparent;border:none;")
+        ty_t = QLabel("Скоропечать"); ty_t.setAlignment(Qt.AlignHCenter)
+        ty_t.setStyleSheet("font-size:16px;font-weight:700;background:transparent;border:none;")
+        ty_d = QLabel("Сколько знаков в минуту?\nТаблица рекордов отдела")
+        ty_d.setAlignment(Qt.AlignHCenter)
+        ty_d.setStyleSheet("color:#475569;font-size:11px;background:transparent;border:none;")
+        ty_btn = QPushButton("▶  Печатать")
+        ty_btn.setFixedHeight(36)
+        ty_btn.setStyleSheet(
+            "QPushButton{background:#6d28d9;border:none;border-radius:8px;"
+            "color:#fff;font-size:13px;font-weight:700;}"
+            "QPushButton:hover{background:#7c3aed;}")
+        ty_btn.clicked.connect(self._open_typing)
+        for ww in (ty_ico, ty_t, ty_d, ty_btn):
+            ty_cl.addWidget(ww)
+        game_cards.append(ty_card)
+
         grid_host = QWidget(); grid_host.setStyleSheet("background:transparent;")
         grid = QGridLayout(grid_host); grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(20); grid.setVerticalSpacing(20)
@@ -143,6 +168,8 @@ class _MwTools:
             cols = max(1, min(len(game_cards), (width - 40 + gap) // (card_w + gap)))
             if cols == 3 and len(game_cards) == 4:
                 cols = 2                       # 3+1 смотрится криво — лучше 2×2
+            if cols == 4 and len(game_cards) == 5:
+                cols = 3                       # 4+1 — тоже: лучше 3+2
             if getattr(grid_host, "_cols", None) == cols:
                 return
             grid_host._cols = cols
@@ -150,7 +177,7 @@ class _MwTools:
                 grid.removeWidget(c)
             for i, c in enumerate(game_cards):
                 grid.addWidget(c, i // cols, i % cols)
-        _reflow(4 * 240 + 40)
+        _reflow(3 * 240 + 40)
         self._games_reflow = _ResizeWatcher(w, _reflow)
         lay.addStretch(2)
         return w
@@ -180,7 +207,7 @@ class _MwTools:
             logging.info("Аварийные выключатели: выключено %s", sorted(_REMOTE_DISABLED) or "ничего")
         # уже открытое — закрываем (игры сохраняют прогресс в своём closeEvent)
         for key, attr in (("afk", "_afk_win"), ("survivors", "_avral_win"), ("tetris", "_tetris_win"),
-                          ("durak", "_durak_win")):
+                          ("durak", "_durak_win"), ("typing", "_typing_win")):
             win = getattr(self, attr, None)
             if win is not None and not feature_on(key):
                 try:
@@ -248,6 +275,19 @@ class _MwTools:
         self._tetris_win.show()
         self._tetris_win.raise_()
         self._tetris_win.activateWindow()
+
+    def _open_typing(self):
+        if not self._feature_guard("typing"):
+            return
+        if getattr(self, "_typing_win", None) is None:
+            self._typing_win = TypingWindow(main=self)
+            geo = self.frameGeometry()
+            self._typing_win.move(geo.x() + (geo.width() - self._typing_win.width()) // 2,
+                                  geo.y() + (geo.height() - self._typing_win.height()) // 2)
+        self._typing_win.show()
+        self._typing_win.raise_()
+        self._typing_win.activateWindow()
+        self._typing_win.setFocus()
 
     def _tab_by_label(self, keyword):
         """Переключает на вкладку по ключевому слову в тексте кнопки."""
@@ -374,6 +414,8 @@ class _MwTools:
             {"icon": "📖", "id": "help", "title": "Справка MAoS", "hint": "F1",
              "keys": "помощь справка база знаний как инструкция help faq", "run": lambda: open_help(self)},
             {"icon": "🧱", "id": "tetris", "title": "Тетрис", "keys": "игра", "run": self._open_tetris},
+            {"icon": "⌨", "id": "typing", "title": "Скоропечать — тренажёр печати",
+             "keys": "игра печать клавиатура скорость слепая тренажер typing", "run": self._open_typing},
             {"icon": "⚔", "id": "afk", "title": "АФК Герой", "keys": "игра rpg", "run": self._open_afkrpg},
             {"icon": "🩺", "id": "diag", "title": "Диагностика магазина", "keys": "проверка пинг отчёт заявка",
              "run": self._open_diag_dialog},
